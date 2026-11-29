@@ -1,0 +1,196 @@
+.program {
+  --program-bg: #f8f8fb;
+  --program-white: #fff;
+  --program-text: #171424;
+  --program-muted: #686374;
+  --program-border: #e9e4f1;
+  --program-purple: #5918cf;
+  --program-purple-dark: #4913ab;
+  --program-purple-soft: #f0e8ff;
+  --program-radius: 10px;
+  min-height: 100dvh;
+  background: var(--program-bg);
+  color: var(--program-text);
+  font-size: 14px;
+  color-scheme: light;
+}
+
+.program :where(button, summary) { cursor: pointer; }
+
+.program :where(button:disabled, [aria-disabled="true"]) { cursor: default; }
+
+.program :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #8650f1;
+  outline-offset: 3px;
+}
+
+.program :where(h1, h2, h3, p) { margin: 0; }
+
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.primary { color: #fff; background: var(--program-purple); }
+
+.primary:hover { background: var(--program-purple-dark); }
+
+.secondary {
+  background: #fff;
+  border-color: var(--program-border);
+  color: var(--program-purple);
+}
+
+.secondary:hover { background: #faf7ff; }
+
+.iconButton {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 7px;
+  color: inherit;
+}
+
+.iconButton:hover { background: #f3eff8; }
+
+.hint { color: var(--program-muted); font-size: 12px; line-height: 1.45; }
+
+.error { color: #a32641; font-size: 13px; }
+
+.accountPage {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 36px 20px;
+  background: #fdfdfd;
+}
+
+.accountCard {
+  width: min(100%, 610px);
+  padding: 38px;
+  border: 1px solid var(--program-border);
+  border-radius: 24px;
+  background: #fdfdfd;
+}
+
+.accountHeading { display: grid; gap: 6px; margin-bottom: 28px; }
+
+.accountHeading h1 { font-size: clamp(24px, 3.2vw, 32px); font-weight: 680; letter-spacing: -.045em; line-height: 1.16; }
+
+.accountHeading p { color: #55515e; line-height: 1.5; }
+
+.accountForm { display: grid; gap: 16px; }
+
+.accountButton { border-radius: 100px; width: 100%; min-height: 46px; }
+
+.field { display: grid; gap: 6px; min-width: 0; }
+
+.field > label { font-size: 13px; font-weight: 600; }
+
+.control {
+  min-width: 0;
+  width: 100%;
+  min-height: 41px;
+  border: 1px solid var(--program-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--program-text);
+  padding: 9px 12px;
+}
+
+.control::placeholder { color: #817d8b; }
+
+textarea.control { min-height: 92px; resize: vertical; }
+
+.accountCard .control { background: transparent; min-height: 46px; }
+
+.option { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; }
+
+.option input { margin: 3px 0 0; accent-color: var(--program-purple); }
+
+.badge { --tone-bg: #f2f1f4; --tone-fg: #5e5969; color: var(--tone-fg); background: var(--tone-bg); }
+
+.badge[data-tone="purple"] { --tone-fg: #601bd5; --tone-bg: #f0e8ff; }
+
+.badge[data-tone="green"] { --tone-fg: #167240; --tone-bg: #e6f6eb; }
+
+.badge[data-tone="orange"] { --tone-fg: #9a5900; --tone-bg: #fff3dc; }
+
+.badge[data-tone="red"] { --tone-fg: #ab2746; --tone-bg: #ffedf0; }
+
+.badge { display: inline-flex; padding: 3px 7px; border-radius: 5px; font-size: 11px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+
+.panel { border: 1px solid var(--program-border); border-radius: var(--program-radius); background: #fff; margin-top: 20px; min-width: 0; }
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(100% - 32px, 490px);
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  border: 1px solid var(--program-border);
+  border-radius: 13px;
+  color: var(--program-text);
+  background: #fff;
+  overflow: auto;
+  box-shadow: 0 16px 60px #150e2638;
+}
+
+:global(body):has(.dialog[open]) { overflow: hidden; }
+
+.dialog::backdrop { background: #1c122e55; }
+
+.dialogHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 20px 12px;
+}
+
+.dialogHeader h2 { font-size: 19px; font-weight: 680; letter-spacing: -.025em; }
+
+.dialogHeader p { color: var(--program-muted); margin-top: 4px; font-size: 13px; }
+
+.dialogHeader .iconButton { margin: -4px -6px 0 0; }
+
+.dialogBody { padding: 6px 20px 20px; display: grid; gap: 15px; }
+
+.dialogActions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: white;
+  padding: 13px 20px;
+  border-top: 1px solid var(--program-border);
+}
+
+@media (max-width: 520px) {
+  .accountPage { padding: 20px 12px; }
+  .accountCard { padding: 24px 17px; border-radius: 16px; }
+  .accountHeading { margin-bottom: 22px; }
+  .accountHeading p { font-size: 13px; }
+  .dialogHeader { padding: 16px 14px 9px; }
+  .dialogBody, .dialogActions { padding-left: 14px; padding-right: 14px; }
+}
+
+.buttonRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button { min-height: 39px; padding: 0 14px; border-radius: 7px; color: var(--program-muted); font-weight: 600; }
+.tabs button[aria-pressed="true"] { background: var(--program-purple-soft); color: var(--program-purple); }
