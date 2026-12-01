@@ -20,8 +20,6 @@ export interface ProgramInfo {
   landingPath: string;
 }
 
-const PPIP_FEE_NGN = 20000;
-
 export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
   PPAP: {
     code: "PPAP",
@@ -43,7 +41,7 @@ export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
     title: "ProductPointers Internship Program (PPIP)",
     description: "Hands-On Product Internship Experience",
     durationLabel: "10 Weeks",
-    feeNgn: PPIP_FEE_NGN,
+    feeNgn: 0,
     features: [
       "Real Stakeholder Product Challenges",
       "Build & Launch A Real MVP",

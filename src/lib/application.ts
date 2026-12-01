@@ -19,6 +19,7 @@ export interface ApplicationResponseItem {
 
 export interface RegisterApplicationPayload {
   scholarshipId?: string;
+  ppipTrainingCompleted?: boolean;
   referralCode?: string;
   fullname: string;
   email: string;
@@ -31,6 +32,7 @@ export interface RegisterApplicationPayload {
 
 export interface RegisterApplicationResult {
   applicationId: string;
+  nextStep?: "interview" | "ineligible";
   [key: string]: unknown;
 }
 

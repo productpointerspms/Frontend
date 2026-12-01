@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Captions, CircleCheck, CircleHelp, Mic, MicOff, Video, VideoOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_BASE_URL } from "@/lib/application";
+import { candidateProgressPath, requestInterview as request } from "@/lib/interview";
 import { CandidateVoice } from "./CandidateVoice";
 import { ProgramDialog } from "./ProgramControls";
 import { CandidateInterviewSetup } from "./CandidateInterviewSetup";
@@ -15,32 +15,10 @@ type Session = {
   deadline: string | null;
   intro?: string;
   submitted: string | null;
+  progressToken?: string;
   questions?: { id: string; group: string; prompt: string }[];
   answers: Record<string, string>;
 };
-async function request<T>(
-  token: string,
-  path: string,
-  method = "GET",
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
-  const response = await fetch(API_BASE_URL + "/interview" + path, {
-    method,
-    signal,
-    cache: "no-store",
-    headers: {
-      Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const result = await response.json();
-  if (!response.ok || result.statusCode !== "00")
-    throw Error(result.message || "Interview request failed");
-  return result.data;
-}
-
 export function CandidateInterview() {
   const [token, setToken] = useState("");
   const [session, setSession] = useState<Session>();
@@ -90,6 +68,10 @@ export function CandidateInterview() {
     setToken(credential);
     request<Session>(credential, "")
       .then((data) => {
+        if (data.progressToken) {
+          window.location.replace(candidateProgressPath(data.progressToken));
+          return;
+        }
         setSession(data);
         const next = Math.max(
           0,
@@ -214,10 +196,11 @@ export function CandidateInterview() {
     setError("");
     try {
       if (Date.parse(session?.deadline ?? "") > Date.now()) await save();
-      await request(token, "/submit", "POST");
+      const result = await request<{ progressToken?: string }>(token, "/submit", "POST");
       stopCamera();
       setDialog(null);
-      setSession(previous => previous && { ...previous, submitted: new Date().toISOString() });
+      if (result.progressToken) window.location.replace(candidateProgressPath(result.progressToken));
+      else setSession(previous => previous && { ...previous, submitted: new Date().toISOString() });
     } finally {
       setBusy(false);
     }

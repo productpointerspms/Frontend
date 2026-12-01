@@ -37,3 +37,17 @@
 
 .transcript { display: grid; gap: 8px; align-content: start; min-height: 185px; border: 1px solid var(--program-border); border-radius: 8px; padding: 12px; }
 .transcript p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.progressCard { max-width: 640px; margin: 48px auto 0; border: 1px solid var(--program-border); border-radius: 16px; padding: clamp(20px, 4vw, 36px); display: grid; gap: 20px; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.timeline li { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 14px; border: 1px solid var(--program-border); border-radius: 10px; padding: 14px; }
+.timeline li[aria-current="step"] { border-color: #ae8af0; background: #f8f3ff; }
+.timeline li strong { font-weight: 650; }
+.timeline li p { margin-top: 3px; color: var(--program-muted); }
+.stepMarker { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #f0edf4; color: var(--program-purple); font-size: 13px; font-weight: 650; }
+.stepMarker[data-complete="true"] { color: #167240; background: #e5f5eb; }
+.progressLoading { display: flex; align-items: center; gap: 8px; }
+.progressLoading svg { animation: progress-spin 1s linear infinite; }
+.progressRetry { justify-self: start; border-radius: 7px; padding: 9px 14px; background: var(--program-purple); color: #fff; font-weight: 650; }
+@keyframes progress-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .progressLoading svg { animation: none; } }
