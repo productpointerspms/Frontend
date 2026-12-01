@@ -10,6 +10,7 @@ import {
 } from "./programQuestions";
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://api.productpointers.com";
+// Set NEXT_PUBLIC_API_BASE to https://productpointers-api.up.railway.app to use the alternative backend.
 
 export interface ApplicationResponseItem {
   category: string;
@@ -26,7 +27,9 @@ export interface RegisterApplicationPayload {
   programCode: string;
   phoneNumber: string;
   responses: ApplicationResponseItem[];
-  /** True when the applicant chose to pay in the program's backend instalments. */
+  /** Backend payment plan the applicant chose (from GET /program/{code}/payment-plans). */
+  paymentPlanId?: string;
+  /** Legacy: only when the backend returned no payment plans; pays the program's single instalment schedule. */
   useInstallments?: boolean;
 }
 

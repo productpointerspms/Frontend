@@ -37,7 +37,7 @@ const mentors: Mentor[] = [
     role: "Senior Product Manager, Renmoney",
     years: "6+",
     image: "/images/ppfp/seyifunmi.png",
-    linkedin: "#",
+    linkedin: "https://www.linkedin.com/in/olafioye-seyifunmi/",
   },
   {
     name: "Oluwatosin Adetifa",
