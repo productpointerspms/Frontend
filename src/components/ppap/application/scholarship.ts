@@ -53,6 +53,7 @@ export function scholarshipResponses(data: FormData, program: ScholarshipProgram
     { category: "CURRENT_ROLE", question: "Where are you currently based?", response: answer("location") },
     { category: "EXPERIENCE", question: "Highest level of education", response: answer("education") },
     { category: "CURRENT_ROLE", question: "What is your current NYSC status?", response: config.requiresNysc ? answer("nysc") : "" },
+    ...(program === "PPIP" ? [{ category: "EXPERIENCE", question: "Have you completed foundational Product Management training?", response: answer("foundationalTraining") }] : []),
     { category: "EXPERIENCE", question: "Where are you today in your product journey?", response: answer("journey") === "Others" ? `Others: ${answer("otherJourney")}` : answer("journey") },
     { category: "EXPERIENCE", question: "LinkedIn profile", response: answer("linkedin") },
     { category: (program === "PPFP" || program === "PPMP") ? "EXPERIENCE" : "MOTIVATION", question: config.motivationQuestion, response: answer("motivation") },

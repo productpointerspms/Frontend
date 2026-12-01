@@ -5,7 +5,7 @@
 .card{position:relative;width:100%;max-width:362px;margin:42px auto 0;padding:40px 32px;background:#5818d0;color:#fff}
 .badge{position:absolute;right:34px;top:16px;border-radius:4px;background:#ffbf1f;color:#10091a;padding:4px 16px;font-size:10px;font-weight:600;line-height:14px}
 .eyebrow{font-size:12px;font-weight:600;line-height:18px;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:14px}
-.payment{font-size:12px;font-weight:600;line-height:18px}
+.payment{font-size:12px;font-weight:500;line-height:18px;margin-top:2px}
 .price{font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1.15;margin-top:6px}
 .currency{position:relative;display:flex;align-items:center;width:102px;min-height:36px;border:1px solid #fff;border-radius:24px;margin:12px auto 0;padding:7px 11px;gap:6px}
 .currency img{width:16px;height:16px;object-fit:cover;border-radius:50%;flex-shrink:0}

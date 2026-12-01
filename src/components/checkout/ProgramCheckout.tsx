@@ -155,7 +155,7 @@ export default function ProgramCheckout({ program }: { program: CheckoutProgram 
         email,
         phoneNumber,
         programCode: program.code,
-        useInstallments: plan.kind === "installment",
+        ...(plan.paymentPlanId ? { paymentPlanId: plan.paymentPlanId } : { useInstallments: plan.kind === "installment" }),
         responses: [
           { category: "TRACK_SELECTION", question: "Selected payment plan", response: planSummary(plan, person) },
           ...buildResponses(data, program.questions),

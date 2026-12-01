@@ -1,12 +1,15 @@
 // Catalog + backend helpers for the shared program checkout at /checkout/[program].
 // Pricing CTAs across the site link here with ?plan=<id>&currency=<code>.
 //
-// The backend owns the price: GET /program/get-by-code/{code} tells us whether a program is
-// open for enrolment, what it charges, and its instalment schedule (`installments`).
-//   - "full"        plans charge the backend fee.
-//   - "installment" there is one instalment plan, built from the backend schedule (see resolvePlans).
-//                   Registration sends `useInstallments: true`; today's charge is the first instalment.
-//                   The static instalment plans below only exist so old ?plan= links still land on it.
+// The backend owns the price. Flow: program -> payment plans -> installments.
+//   1. GET /program/get-by-code/{code}     is the program open for enrolment, and what it charges.
+//   2. GET /program/{code}/payment-plans   its payment plans, each with its own installment schedule.
+//   3. POST /application/register          sends the chosen `paymentPlanId`.
+//   - "full"        plans are backend plans with a single payment.
+//   - "installment" plans are backend plans with 2+ payments; today's charge is the first installment.
+//   The static plans below only supply labels and let old ?plan= links (e.g. "two", "tier-01") land on
+//   the matching backend plan. If the backend returns no plans, we fall back to the program's single
+//   legacy `installments` schedule and register with `useInstallments: true`.
 //   - "product"     plans (e.g. coaching packages) are separate products; they're payable online
 //                   only when the backend fee matches the plan price, otherwise we route to the team.
 
@@ -25,6 +28,10 @@ export interface CheckoutPlan {
   amountNgn: number;
   /** Number of payments for installment plans. */
   payments?: number;
+  /** Backend payment plan id, sent as `paymentPlanId` at registration. Set on plans built from the backend. */
+  paymentPlanId?: string;
+  /** This plan's installment schedule from the backend; the first entry is charged today. */
+  schedule?: ProgramInstallment[];
 }
 
 export interface CheckoutProgram {
@@ -131,10 +138,19 @@ export interface ProgramInstallment {
   dueAfterDays: number;
 }
 
+/** A backend payment plan with its installment schedule (one entry for pay-in-full plans). */
+export interface ProgramPaymentPlan {
+  id: string;
+  title: string;
+  numberOfInstallments: number;
+  isDefault: boolean;
+  installments: ProgramInstallment[];
+}
+
 export type Availability =
   | { state: "checking" }
   /** Backend has the program and it's active. `feeNgn` is null if it didn't report one. */
-  | { state: "open"; feeNgn: number | null; startsAt: string | null; installments: ProgramInstallment[] }
+  | { state: "open"; feeNgn: number | null; startsAt: string | null; installments: ProgramInstallment[]; paymentPlans: ProgramPaymentPlan[] }
   /** Backend doesn't know the program, or it's inactive. */
   | { state: "closed" }
   /** Couldn't tell (offline, 5xx, timeout) — let the person continue; payment will confirm. */
@@ -144,6 +160,7 @@ const SUCCESS_CODES = new Set(["00", "0", "200", "201"]);
 
 export async function checkProgramAvailability(code: string, signal?: AbortSignal): Promise<Availability> {
   let res: Response;
+  const plansRequest = fetchPaymentPlans(code, signal);
   try {
     res = await fetch(`${API_BASE_URL}/program/get-by-code/${encodeURIComponent(code)}`, {
       headers: { Accept: "application/json" },
@@ -168,7 +185,38 @@ export async function checkProgramAvailability(code: string, signal?: AbortSigna
     feeNgn: Number.isFinite(fee) && fee > 0 ? fee : null,
     startsAt: typeof data.startTime === "string" && data.startTime ? data.startTime : null,
     installments: parseInstallments(data.installments),
+    paymentPlans: await plansRequest,
   };
+}
+
+/** GET /program/{code}/payment-plans. Best effort: an empty list makes checkout use the legacy schedule. */
+async function fetchPaymentPlans(code: string, signal?: AbortSignal): Promise<ProgramPaymentPlan[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/program/${encodeURIComponent(code)}/payment-plans`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) return [];
+    const body = await res.json().catch(() => null);
+    const list = body?.data ?? body;
+    if (!Array.isArray(list)) return [];
+    return (list as Record<string, unknown>[])
+      .filter((p) => p && p.isActive !== false && typeof p.id === "string")
+      .map((p) => ({
+        id: String(p.id),
+        title: String(p.title ?? "").trim(),
+        numberOfInstallments: Number(p.numberOfInstallments ?? 0),
+        isDefault: p.isDefault === true,
+        installments: parseInstallments(p.installments),
+      }))
+      // A plan is only usable if its schedule is present and matches its declared length.
+      .filter((p) => p.installments.length > 0 && p.installments.length === p.numberOfInstallments)
+      .sort((a, b) => a.numberOfInstallments - b.numberOfInstallments);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return [];
+  }
 }
 
 function parseInstallments(raw: unknown): ProgramInstallment[] {
@@ -189,35 +237,84 @@ function parseInstallments(raw: unknown): ProgramInstallment[] {
 export const INSTALLMENT_PLAN_ID = "installments";
 const naira = (amount: number) => `₦${Math.round(amount).toLocaleString("en-NG")}`;
 
+const describeSchedule = (schedule: ProgramInstallment[]) =>
+  schedule.map((i) => `${i.title || `Payment ${i.sequence}`}: ${naira(i.amountNgn)}`).join(" · ");
+const isEqualSchedule = (schedule: ProgramInstallment[]) => schedule.every((i) => i.amountNgn === schedule[0].amountNgn);
+
+/** Builds a checkout plan from a backend payment plan, borrowing copy from the static plan of the same shape. */
+function fromPaymentPlan(program: CheckoutProgram, plan: ProgramPaymentPlan): CheckoutPlan {
+  const { installments: schedule } = plan;
+  if (plan.numberOfInstallments === 1) {
+    const full = program.plans.find((p) => p.kind === "full");
+    return {
+      id: plan.id,
+      paymentPlanId: plan.id,
+      label: full?.label ?? plan.title,
+      detail: full?.detail ?? "One-time payment",
+      kind: "full",
+      amountNgn: schedule[0].amountNgn,
+      schedule,
+    };
+  }
+  return {
+    id: plan.id,
+    paymentPlanId: plan.id,
+    label: `Pay in ${plan.numberOfInstallments} installments`,
+    detail: describeSchedule(schedule),
+    kind: "installment",
+    amountNgn: schedule[0].amountNgn,
+    payments: isEqualSchedule(schedule) ? plan.numberOfInstallments : undefined,
+    schedule,
+  };
+}
+
 /**
- * Plans to show: the program's non-instalment plans, plus one instalment plan built
- * from the backend schedule (only once the backend confirms the program has one).
+ * Plans to show. Product programs use their static plans. Otherwise: the backend's payment plans
+ * (each with its own schedule); if it has none, the program's single legacy installment schedule.
  */
 export function resolvePlans(program: CheckoutProgram, availability: Availability): CheckoutPlan[] {
-  const base = program.plans.filter((p) => p.kind !== "installment");
   if (program.plans.some((p) => p.kind === "product")) return program.plans;
+  const base = program.plans.filter((p) => p.kind !== "installment");
+  if (availability.state === "open" && availability.paymentPlans.length > 0) {
+    return availability.paymentPlans.map((p) => fromPaymentPlan(program, p));
+  }
   const schedule = availability.state === "open" ? availability.installments : [];
   if (schedule.length < 2) return base;
-  const equal = schedule.every((i) => i.amountNgn === schedule[0].amountNgn);
   return [
     ...base,
     {
       id: INSTALLMENT_PLAN_ID,
       label: `Pay in ${schedule.length} installments`,
-      detail: schedule.map((i) => `${i.title || `Payment ${i.sequence}`}: ${naira(i.amountNgn)}`).join(" · "),
+      detail: describeSchedule(schedule),
       kind: "installment",
       amountNgn: schedule[0].amountNgn,
-      payments: equal ? schedule.length : undefined,
+      payments: isEqualSchedule(schedule) ? schedule.length : undefined,
+      schedule,
     },
   ];
 }
 
-/** The selected plan; an old static instalment id (e.g. ?plan=tier-02) maps to the backend instalment plan. */
+/**
+ * The selected plan. An exact id wins (a backend plan id, e.g. when resuming a saved checkout).
+ * An old static id (?plan=two, tier-01, once) maps to the backend plan with the same number of payments.
+ */
 export function selectPlan(program: CheckoutProgram, plans: CheckoutPlan[], requestedId: string | null): CheckoutPlan {
   const exact = plans.find((p) => p.id === requestedId);
   if (exact) return exact;
-  const wantsInstallments = requestedId === INSTALLMENT_PLAN_ID || program.plans.some((p) => p.id === requestedId && p.kind === "installment");
-  return (wantsInstallments && plans.find((p) => p.kind === "installment")) || plans[0];
+  const legacy = program.plans.find((p) => p.id === requestedId);
+  const wantedPayments = requestedId === INSTALLMENT_PLAN_ID ? null : legacy ? (legacy.kind === "full" ? 1 : legacy.payments ?? null) : undefined;
+  if (wantedPayments !== undefined) {
+    const byCount = wantedPayments === null
+      ? plans.find((p) => p.kind === "installment")
+      : plans.find((p) => (p.schedule?.length ?? (p.kind === "full" ? 1 : p.payments)) === wantedPayments);
+    if (byCount) return byCount;
+    // Backend plans exist but none has the requested number of payments: don't silently switch the number
+    // of payments; the first plan (pay in full) is the safe default. Only the legacy single schedule
+    // (no backend plan ids) stands in for any static installment link.
+    const legacyInstallment = plans.find((p) => p.kind === "installment" && !p.paymentPlanId);
+    if (legacyInstallment && wantedPayments !== 1) return legacyInstallment;
+  }
+  return plans[0];
 }
 
 export interface PlanQuote {
@@ -236,12 +333,12 @@ export function quotePlan(program: CheckoutProgram, plan: CheckoutPlan, availabi
     if (backendFee != null && backendFee !== plan.amountNgn) return { dueTodayNgn: null };
     return { dueTodayNgn: plan.amountNgn };
   }
-  if (plan.kind === "installment") {
-    // Only built from the backend schedule, so availability is "open" here.
-    const schedule = availability.state === "open" ? availability.installments : [];
+  const schedule = plan.schedule ?? [];
+  if (schedule.length > 0) {
+    // Plans built from the backend: the first installment (the whole fee for pay-in-full) is due today.
     const later = schedule.slice(1);
     return {
-      dueTodayNgn: schedule[0]?.amountNgn ?? plan.amountNgn,
+      dueTodayNgn: schedule[0].amountNgn,
       note: later.length
         ? `Today you pay the ${(schedule[0].title || "first payment").toLowerCase()}. Then: ${later.map((i) => `${naira(i.amountNgn)}${i.dueAfterDays ? ` within ${i.dueAfterDays} days` : ""}`).join(", ")}.`
         : undefined,
