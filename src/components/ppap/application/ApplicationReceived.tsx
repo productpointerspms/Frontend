@@ -4,11 +4,11 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Check, Flame } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
-import { scholarshipConfig, type ScholarshipProgram } from "./scholarship";
+import { ppipAcceleratorPath, scholarshipConfig, type ScholarshipProgram } from "./scholarship";
 import styles from "./scholarship.module.css";
 import { type ScholarshipListing } from "@/lib/scholarships";
 
-export default function ApplicationReceived({ program, scholarship = null }: { program: ScholarshipProgram; scholarship?: ScholarshipListing | null }) {
+export default function ApplicationReceived({ program, scholarship = null, ineligible = false }: { program: ScholarshipProgram; scholarship?: ScholarshipListing | null; ineligible?: boolean }) {
   const config = scholarshipConfig(program, scholarship);
   const heading = useRef<HTMLHeadingElement>(null);
   const scholarshipName = program === "PPFP" && !scholarship ? "PPFP Scholarship" : config.scholarshipName;
@@ -18,6 +18,28 @@ export default function ApplicationReceived({ program, scholarship = null }: { p
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, []);
+
+  if (program === "PPIP") {
+    return (
+      <div className={styles.page}>
+        <section className={styles.successCard} aria-labelledby="application-received-title">
+          <header className={styles.successHeader}>
+            <h1 id="application-received-title" ref={heading} tabIndex={-1}>Application received</h1>
+          </header>
+          <div className={styles.successBody}>
+            {ineligible ? (
+              <>
+                <p>Foundational Product Management training is required for this apprenticeship.</p>
+                <Link href={ppipAcceleratorPath} className={styles.waitlist}>Explore the Accelerator Programme</Link>
+              </>
+            ) : (
+              <p>Check your email for your private interview link. The interview takes about 15 minutes and the link expires in 7 days.</p>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const communityLabel = <><FaWhatsapp size={26} aria-hidden="true" />Join Scholarship Waitlist Community</>;
 
@@ -40,9 +62,7 @@ export default function ApplicationReceived({ program, scholarship = null }: { p
           </aside>
           <h2>What happens next?</h2>
           <ol className={styles.nextSteps}>
-            {program === "PPIP"
-              ? <li><span aria-hidden="true">1</span><p><strong>Check your email for your private AI interview link.</strong> The interview is written, timed, and takes about 15 to 17 minutes. Open it from the email when you have a quiet moment. The link is personal to you, so please don&apos;t share it.</p></li>
-              : <li><span aria-hidden="true">1</span><p>Our admissions team will review your application and contact you within <strong>12 to 48 hours</strong> with an official update.</p></li>}
+            <li><span aria-hidden="true">1</span><p>Our admissions team will review your application and contact you within <strong>12 to 48 hours</strong> with an official update.</p></li>
             <li><span aria-hidden="true">2</span><p>If selected, you will receive an official acceptance email containing instructions to secure your scholarship slot and complete the remaining <strong>{config.contribution}</strong> tuition contribution.</p></li>
             <li><span aria-hidden="true">3</span><p>Please check your email inbox (and spam folder) regularly for updates from our team.</p></li>
           </ol>
