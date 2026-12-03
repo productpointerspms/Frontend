@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -57,7 +58,7 @@ function ReadOnlyField({ label, value }: { label: string; value: string }) {
 
 /**
  * Shared checkout for every program — which program is driven entirely by
- * `?program=<code>` (e.g. PPAP, PPIP), resolved via `getProgramInfo`.
+ * `?program=<code>` (e.g. PPAP), resolved via `getProgramInfo`.
  */
 export default function CheckoutClient() {
   const searchParams = useSearchParams();
@@ -118,6 +119,7 @@ export default function CheckoutClient() {
   const [priceKey, setPriceKey] = useState(0);
 
   useEffect(() => {
+    if (program.code === "PPIP") return;
     let cancelled = false;
     setLiveRates(null);
     setRatesLoading(true);
@@ -139,7 +141,7 @@ export default function CheckoutClient() {
     return () => {
       cancelled = true;
     };
-  }, [program.feeNgn]);
+  }, [program.code, program.feeNgn]);
 
   // Formats an NGN amount in the selected currency, preferring the live rate.
   // Non-fee amounts (e.g. the strikethrough original price) are scaled by the
@@ -214,7 +216,7 @@ export default function CheckoutClient() {
   // Pre-fill contact details from an existing application, if ?id= is
   // present, then fetch its payment details right away.
   useEffect(() => {
-    if (!applicationIdParam) return;
+    if (!applicationIdParam || searchParams.get("program")?.toUpperCase() === "PPIP") return;
 
     let cancelled = false;
     setLoadingApplication(true);
@@ -232,7 +234,7 @@ export default function CheckoutClient() {
           title: app.programName,
           feeNgn: app.fee,
         });
-        fetchPaymentDetails(app.applicationId);
+        if (app.programCode !== "PPIP") fetchPaymentDetails(app.applicationId);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -250,7 +252,7 @@ export default function CheckoutClient() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applicationIdParam]);
+  }, [applicationIdParam, searchParams]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -266,6 +268,7 @@ export default function CheckoutClient() {
     setError(null);
     try {
       const result = await registerApplication({
+        referralCode: String(new FormData(e.currentTarget).get("referralCode") ?? "").trim() || undefined,
         fullname,
         email,
         phoneNumber: phone,
@@ -286,6 +289,13 @@ export default function CheckoutClient() {
   const savingsNgn =
     program.originalFeeNgn != null ? program.originalFeeNgn - program.feeNgn : null;
 
+  if (program.code === "PPIP") {
+    return <main className="mx-auto max-w-lg px-6 py-24 text-center">
+      <h1 className="mb-4 text-2xl font-bold">The apprenticeship is fully funded</h1>
+      <Link className="text-purple-700 underline" href="/ppip/apply">Go to the scholarship application</Link>
+    </main>;
+  }
+
   return (
     <div className="min-h-screen w-full bg-[#FCF1FF] py-12 px-4 sm:px-6 lg:px-10 font-montserrat">
       {/* Heading */}
@@ -305,7 +315,7 @@ export default function CheckoutClient() {
           onSubmit={handleSubmit}
           className="order-2 bg-white rounded-[28px] shadow-sm p-6 sm:p-10"
         >
-          {/* Contact Information */}
+          {!applicationId && <label>Referral code (optional)<input name="referralCode" maxLength={24} minLength={3} /></label>}
           <h2 className="text-xl font-bold text-[#15010D]">
             Contact Information
           </h2>

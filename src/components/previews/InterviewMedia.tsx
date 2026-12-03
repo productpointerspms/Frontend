@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { VideoOff } from "lucide-react";
 import ui from "./interview.module.css";
 
-export function MediaPreview({ stream, cameraOn }: { stream: MediaStream | null; cameraOn: boolean }) {
-  const video = useRef<HTMLVideoElement>(null);
+// videoRef lets the setup checks and proctoring read frames from the same preview.
+export function MediaPreview({ stream, cameraOn, videoRef }: { stream: MediaStream | null; cameraOn: boolean; videoRef?: RefObject<HTMLVideoElement | null> }) {
+  const own = useRef<HTMLVideoElement>(null);
+  const video = videoRef ?? own;
   useEffect(() => {
     if (video.current) video.current.srcObject = stream;
   }, [stream, cameraOn]);

@@ -66,7 +66,7 @@ export const SCHOLARSHIP_CONTENT: Record<string, ScholarshipContent> = {
   },
   PPIP: {
     programCode: "PPIP", programName: "Product Management Apprenticeship/Internship Program", tuition: 175000,
-    requirements: ["Has completed foundational Product Management training or understands Product Management fundamentals", "Seriously interested in gaining practical Product Management experience", "Available to commit to the full PPIP program", "Willing to participate in practical, team-based Product work", "Can clearly articulate their Product Management career goals", "Can pay the required {fee} contribution if selected."],
+    requirements: ["Has completed foundational Product Management training", "Seriously interested in gaining practical Product Management experience", "Available to commit to the full PPIP program", "Willing to participate in practical, team-based Product work", "Can clearly articulate their Product Management career goals"],
   },
   CHISOM: {
     programCode: "PPFP", programName: "Fintech Product Management Program", tuition: 300000, installments: "or 3 × ₦50,000",
@@ -154,10 +154,10 @@ function toListing(api: ApiScholarship, programCode: ScholarshipProgramCode | nu
     programCode,
     programName: content?.programName ?? "",
     eligibility: api.eligibility,
-    sponsorship: api.tuitionSponsorship,
+    sponsorship: programCode === "PPIP" ? 100 : api.tuitionSponsorship,
     tuition: content?.tuition ?? 0,
-    payable: api.scholarshipFee,
-    installments: content?.installments,
+    payable: programCode === "PPIP" ? 0 : api.scholarshipFee,
+    installments: programCode === "PPIP" ? undefined : content?.installments,
     slots: api.slotsAvailable,
     deadlineISO: api.applicationDeadline,
     isOpen: api.isApplicationOpen,

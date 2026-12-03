@@ -30,22 +30,24 @@ export function scholarshipConfig(program: ScholarshipProgram, scholarship?: Sch
   const programName = ppmp ? "Product Management Mastery Program" : ppfp ? "Fintech Product Management Program" : ppip ? "Product Management Apprenticeship/Internship Program" : "Product Management Accelerator Program";
   const defaultName = ppmp ? "PPMP Scholarship" : ppfp ? "Chisom Scholarship" : ppip ? "PPIP Scholarship" : "Onome Scholarship";
   const scholarshipName = scholarship ? titleCase(scholarship.name) : defaultName;
-  const contribution = scholarship ? naira(scholarship.payable) : ppmp ? "₦155,000" : ppfp ? "₦150,000" : ppip ? "₦30,000" : "₦75,000";
+  const contribution = ppip ? "₦0" : scholarship ? naira(scholarship.payable) : ppmp ? "₦155,000" : ppfp ? "₦150,000" : "₦75,000";
   const programLabel = ppmp ? "Product Management Mastery program" : ppfp ? "Fintech Product Management program" : ppip ? "apprenticeship/internship program" : "accelerator program";
   const duration = (ppfp || ppmp) ? "10-week" : "12-week";
-  const commitmentQuestion = `Can you commit to the full ${duration} ${programLabel} and pay the remaining ${contribution} tuition contribution if selected?`;
+  const commitmentQuestion = ppip
+    ? `Can you commit to the full ${duration} ${programLabel} if selected?`
+    : `Can you commit to the full ${duration} ${programLabel} and pay the remaining ${contribution} tuition contribution if selected?`;
   return {
     programName, scholarshipName, contribution, programLabel,
     duration, commitmentQuestion,
     scholarshipCode: scholarship?.code ?? "",
     slots: scholarship?.slots ?? 20,
-    coverage: scholarship && scholarship.tuition > 0 ? naira(scholarship.tuition - scholarship.payable) : ppmp ? "₦655,000" : ppfp ? "₦150,000" : ppip ? "₦145,000" : "₦210,000",
+    coverage: scholarship && scholarship.tuition > 0 ? naira(scholarship.tuition - scholarship.payable) : ppmp ? "₦655,000" : ppfp ? "₦150,000" : "₦210,000",
     tuition: scholarship && scholarship.tuition > 0 ? naira(scholarship.tuition) : ppmp ? "₦810,000" : ppfp ? "₦300,000" : ppip ? "₦175,000" : "₦285,000",
     requiresNysc: program === "PPAP",
     motivationQuestion: (ppfp || ppmp) ? "Tell us briefly about your Product Management experience." : ppip ? "Why do you want to join the Product Management Apprenticeship/Internship Program?" : "Why do you want to pursue a career in Product Management?",
     secondQuestion: ppmp ? "What is your biggest challenge as a Product Manager right now?" : ppfp ? `Why should you be selected for the ${scholarshipName}?` : ppip ? "Describe a problem you’ve noticed in the real world that you’d love to solve." : `Why should you be considered for the ${scholarshipName}?`,
     journeyOptions: ppmp ? ["I’ve completed a PM course", "I’ve worked on personal product projects", "I have 6–12 months product experience", "I have 1+ year product experience", "Others"] : ppfp ? ["Product Manager", "Associate/Junior Product Manager", "Product Analyst", "Product designer working closely with Product", "Product Operations", "Others"] : ppip ? ["Entry-level / Associate Product Manager", "Product Manager", "Career switcher exploring Product Management", "Others"] : journeyOptions,
-    declarations: [declarations[0], declarations[1], `I understand that only ${scholarship?.slots ?? 20} applicants will be selected for this cohort of the ${scholarshipName}.`, `I understand that selected scholars will be required to pay the remaining ${contribution} tuition contribution to secure their place in the ${programLabel}.`],
+    declarations: [declarations[0], declarations[1], `I understand that only ${scholarship?.slots ?? 20} applicants will be selected for this cohort of the ${scholarshipName}.`, ...(ppip ? [] : [`I understand that selected scholars will be required to pay the remaining ${contribution} tuition contribution to secure their place in the ${programLabel}.`])],
   };
 }
 export const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
@@ -58,6 +60,7 @@ export function scholarshipResponses(data: FormData, program: ScholarshipProgram
     { category: "CURRENT_ROLE", question: "Where are you currently based?", response: answer("location") },
     { category: "EXPERIENCE", question: "Highest level of education", response: answer("education") },
     { category: "CURRENT_ROLE", question: "What is your current NYSC status?", response: config.requiresNysc ? answer("nysc") : "" },
+    ...(program === "PPIP" ? [{ category: "EXPERIENCE", question: ppipTrainingQuestion, response: answer("foundationalTraining") }] : []),
     { category: "EXPERIENCE", question: "Where are you today in your product journey?", response: answer("journey") === "Others" ? `Others: ${answer("otherJourney")}` : answer("journey") },
     { category: "EXPERIENCE", question: "LinkedIn profile", response: answer("linkedin") },
     { category: (program === "PPFP" || program === "PPMP") ? "EXPERIENCE" : "MOTIVATION", question: config.motivationQuestion, response: answer("motivation") },

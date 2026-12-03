@@ -34,3 +34,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Admin deployment
+
+Set the server-side `ADMIN_WEB_APP_BASE_URL` to the standalone admin app before releasing this integration. Existing `/admin/*` links temporarily redirect there, including invitation and password reset links. Keep `NEXT_PUBLIC_API_BASE` pointed at the existing backend for public applications, candidate interviews, partner sign-up, and checkout.
