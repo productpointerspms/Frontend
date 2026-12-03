@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         "/apply",
         "/ppap/apply",
         "/ppip/apply",
+        "/ai-interview",
         "/ppcp/apply",
         "/pptp/apply",
         "/checkout",

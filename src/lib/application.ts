@@ -9,8 +9,7 @@ import {
   type QuestionDef,
 } from "./programQuestions";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://api.productpointers.com";
-// Set NEXT_PUBLIC_API_BASE to https://productpointers-api.up.railway.app to use the alternative backend.
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://productpointers-api.up.railway.app";
 
 export interface ApplicationResponseItem {
   category: string;
@@ -20,6 +19,7 @@ export interface ApplicationResponseItem {
 
 export interface RegisterApplicationPayload {
   scholarshipId?: string;
+  /** PPIP: answer to "Have you completed foundational product management training?" */
   ppipTrainingCompleted?: boolean;
   referralCode?: string;
   fullname: string;
@@ -35,6 +35,7 @@ export interface RegisterApplicationPayload {
 
 export interface RegisterApplicationResult {
   applicationId: string;
+  /** PPIP: "interview" means an interview link was emailed; "ineligible" means no foundational training. */
   nextStep?: "interview" | "ineligible";
   [key: string]: unknown;
 }
