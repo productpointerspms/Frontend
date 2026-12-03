@@ -126,7 +126,7 @@ textarea.control { min-height: 92px; resize: vertical; }
 
 .badge[data-tone="green"] { --tone-fg: #167240; --tone-bg: #e6f6eb; }
 
-.badge[data-tone="orange"] { --tone-fg: #9a5900; --tone-bg: #fff3dc; }
+.badge[data-tone="orange"], .badge[data-tone="amber"] { --tone-fg: #9a5900; --tone-bg: #fff3dc; }
 
 .badge[data-tone="red"] { --tone-fg: #ab2746; --tone-bg: #ffedf0; }
 
