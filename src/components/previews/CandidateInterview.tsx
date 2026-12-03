@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { Captions, CircleCheck, CircleHelp, Mic, MicOff, Video, VideoOff } from "lucide-react";
+import { Captions, CircleCheck, CircleHelp, Mic, ShieldAlert, Video, VideoOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { candidateProgressPath, requestInterview as request } from "@/lib/interview";
-import { CandidateVoice } from "./CandidateVoice";
+import { readFrame } from "@/lib/faceMonitor";
+import { CandidateVoice, type VoiceState } from "./CandidateVoice";
 import { ProgramDialog } from "./ProgramControls";
 import { CandidateInterviewSetup } from "./CandidateInterviewSetup";
 import { formatTime, MediaPreview } from "./InterviewMedia";
@@ -18,7 +19,37 @@ type Session = {
   progressToken?: string;
   questions?: { id: string; group: string; prompt: string }[];
   answers: Record<string, string>;
+  flags?: number;
+  flagLimit?: number;
+  maxFollowUps?: number;
+  disqualified?: boolean;
 };
+type FlagType = "face_missing" | "multiple_faces" | "looking_away" | "camera_off" | "microphone_off";
+
+// How long a condition must last before it counts as a breach. Short enough to
+// catch a candidate leaving the frame, long enough to ignore a blink or a glitch.
+const BREACH_MS: Record<"face_missing" | "multiple_faces" | "looking_away", number> = {
+  face_missing: 3000,
+  multiple_faces: 2000,
+  looking_away: 3000,
+};
+const FLAG_MESSAGES: Record<FlagType, string> = {
+  face_missing: "Your face is not visible. Keep your face in the camera frame.",
+  multiple_faces: "More than one person was detected. Only you may be on camera.",
+  looking_away: "You looked away from the screen. Keep facing the screen while you answer.",
+  camera_off: "Your camera turned off. Keep your camera on for the whole interview.",
+  microphone_off: "Your microphone stopped. Keep your microphone on for the whole interview.",
+};
+// Titles from the Figma interview room, by question id; other questions show their group.
+const TITLES: Record<string, string> = {
+  foundation: "Your product foundations",
+  frameworks: "Product frameworks",
+  project: "A real project",
+  discovery: "From discovery to launch",
+  prioritisation: "Prioritising work",
+  commitment: "Your commitment",
+};
+
 export function CandidateInterview() {
   const [token, setToken] = useState("");
   const [session, setSession] = useState<Session>();
@@ -33,32 +64,19 @@ export function CandidateInterview() {
   const cameraDevice = useRef("");
   const [microphone, setMicrophone] = useState("");
   const [speaker, setSpeaker] = useState("");
-  const [muted, setMuted] = useState(false);
   // On by default so candidates can read what Kome says, as well as hear it.
   const [captions, setCaptions] = useState(true);
   const [komeSays, setKomeSays] = useState({ text: "", done: false });
   const [index, setIndex] = useState(0);
-  const [draft, setDraft] = useState("");
-  const currentDraft = useRef("");
+  const [voice, setVoice] = useState<{ state: VoiceState; message?: string }>({ state: "connecting" });
+  const [voiceRun, setVoiceRun] = useState(0);
+  const [warning, setWarning] = useState<{ type: FlagType; count: number; limit: number } | null>(null);
+  const [submittedAt, setSubmittedAt] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
-  const [saved, setSaved] = useState("");
-  const queue = useRef(Promise.resolve());
-  const persist = useCallback(
-    (id: string, answer: string) => {
-      // Serialize drafts so a slow request cannot overwrite a newer answer.
-      const operation = queue.current.then(async () => {
-        await request(token, "/answer", "PUT", { id, answer });
-        setSession((previous) =>
-          previous
-            ? { ...previous, answers: { ...previous.answers, [id]: answer } }
-            : previous,
-        );
-      });
-      queue.current = operation.catch(() => {});
-      return operation;
-    },
-    [token],
-  );
+  const answers = useRef<Record<string, string>>({});
+  const video = useRef<HTMLVideoElement>(null);
+  const submitting = useRef(false);
+
   useEffect(() => {
     const credential = window.location.hash.slice(1);
     if (!credential) {
@@ -73,14 +91,9 @@ export function CandidateInterview() {
           return;
         }
         setSession(data);
-        const next = Math.max(
-          0,
-          data.questions?.findIndex((q) => !data.answers[q.id]) ?? 0,
-        );
-        setIndex(next);
-        const text = data.answers[data.questions?.[next]?.id ?? ""] ?? "";
-        currentDraft.current = text;
-        setDraft(text);
+        answers.current = { ...data.answers };
+        // Resume at the first question without an answer.
+        setIndex(Math.max(0, data.questions?.findIndex((q) => !data.answers[q.id]) ?? 0));
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -99,7 +112,7 @@ export function CandidateInterview() {
 
   async function connectCamera(deviceId = cameraDevice.current) {
     stopCamera();
-    const request = cameraRequest.current;
+    const attempt = cameraRequest.current;
     cameraDevice.current = deviceId;
     setCameraBusy(true);
     setCameraError("");
@@ -107,7 +120,7 @@ export function CandidateInterview() {
       const media = await navigator.mediaDevices.getUserMedia({
         video: deviceId ? { deviceId: { exact: deviceId } } : true,
       });
-      if (request !== cameraRequest.current) {
+      if (attempt !== cameraRequest.current) {
         media.getTracks().forEach(track => track.stop());
         return;
       }
@@ -115,110 +128,139 @@ export function CandidateInterview() {
       setStream(media);
       media.getVideoTracks().forEach(track => {
         track.onended = () => {
-          if (cameraStream.current === media) stopCamera();
+          if (cameraStream.current === media) {
+            stopCamera();
+            void reportFlag("camera_off");
+          }
         };
       });
     } catch {
-      if (request === cameraRequest.current) {
-        setCameraError("Camera access is unavailable. Check your permissions or continue without video.");
+      if (attempt === cameraRequest.current) {
+        setCameraError("Camera access is unavailable. Allow camera access in your browser and select Restart devices.");
       }
     } finally {
-      if (request === cameraRequest.current) setCameraBusy(false);
+      if (attempt === cameraRequest.current) setCameraBusy(false);
     }
   }
 
+  const live = Boolean(session?.deadline && !session.submitted && !submittedAt);
+  const remaining = Math.max(0, Math.ceil((Date.parse(session?.deadline ?? "") - now) / 1000));
+  const question = session?.questions?.[index];
+
+  const submit = useCallback(async () => {
+    if (submitting.current || !token) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await request(token, "/submit", "POST");
+      stopCamera();
+      setDialog(null);
+      setSubmittedAt(new Date().toISOString());
+    } catch (e) {
+      submitting.current = false;
+      setError(e instanceof Error ? e.message : "Could not submit. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }, [token]);
+
+  // Timer: submit what was said when time runs out.
   useEffect(() => {
-    if (!session?.deadline || session.submitted) return;
-    const deadline = Date.parse(session.deadline);
+    if (!live) return;
     const timer = window.setInterval(() => {
       const time = Date.now();
       setNow(time);
-      if (time >= deadline) {
-        stopCamera();
-        window.clearInterval(timer);
-      }
+      if (time >= Date.parse(session!.deadline!)) void submit();
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [session?.deadline, session?.submitted]);
-  const question = session?.questions?.[index];
-  const remaining = Math.max(
-    0,
-    Math.ceil((Date.parse(session?.deadline ?? "") - now) / 1000),
-  );
-  const hasTime = remaining > 0;
-  const questionId = question?.id;
-  const storedAnswer = questionId ? (session?.answers[questionId] ?? "") : "";
-  useEffect(() => {
-    if (!questionId || !hasTime || busy || session?.submitted || draft === storedAnswer) return;
-    const timer = window.setTimeout(async () => {
-      try {
-        await persist(questionId, draft);
-        if (draft === currentDraft.current) setSaved("Answer saved");
-      } catch {
-        setError(
-          "Could not save this answer. Check your connection and select Save answer.",
-        );
+  }, [live, session, submit]);
+
+  // Reports a breach. The server keeps the count; the third ends the interview.
+  const reportFlag = useCallback(async (type: FlagType) => {
+    if (!token || submitting.current) return;
+    try {
+      const result = await request<{ flags: number; flagLimit: number; disqualified: boolean }>(token, "/flag", "POST", { type });
+      setWarning({ type, count: result.flags, limit: result.flagLimit });
+      if (result.disqualified) {
+        submitting.current = true;
+        stopCamera();
+        setSession(previous => previous && { ...previous, disqualified: true });
+        setSubmittedAt(new Date().toISOString());
       }
-    }, 700);
-    return () => window.clearTimeout(timer);
-  }, [draft, questionId, hasTime, busy, session?.submitted, storedAnswer, persist]);
-  function update(text: string) {
-    currentDraft.current = text;
-    setDraft(text);
-    setSaved("");
-  }
-  async function action(fn: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await fn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Request failed");
-    } finally {
-      setBusy(false);
+    } catch {
+      // The interview may already have ended; nothing else to do.
     }
-  }
-  async function save() {
-    if (!question) return;
-    const answer = currentDraft.current;
-    await persist(question.id, answer);
-    setSaved("Answer saved");
-  }
-  function move(next: number) {
-    if (!session?.questions) return;
-    setIndex(next);
-    setKomeSays({ text: "", done: false });
-    update(session.answers[session.questions[next].id] ?? "");
-  }
-  async function submit() {
-    setBusy(true);
-    setError("");
-    try {
-      if (Date.parse(session?.deadline ?? "") > Date.now()) await save();
-      const result = await request<{ progressToken?: string }>(token, "/submit", "POST");
-      stopCamera();
-      setDialog(null);
-      if (result.progressToken) window.location.replace(candidateProgressPath(result.progressToken));
-      else setSession(previous => previous && { ...previous, submitted: new Date().toISOString() });
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [token]);
+
+  // Proctoring: watch the camera throughout the interview.
+  useEffect(() => {
+    if (!live || !stream) return;
+    let stopped = false;
+    const since: Partial<Record<keyof typeof BREACH_MS, number>> = {};
+    const loop = async () => {
+      while (!stopped) {
+        const element = video.current;
+        const reading = element ? await readFrame(element).catch(() => null) : null;
+        if (reading && !stopped) {
+          const nowMs = Date.now();
+          const conditions = {
+            face_missing: reading.faces === 0,
+            multiple_faces: reading.faces > 1,
+            looking_away: reading.faces === 1 && reading.turned,
+          };
+          for (const key of Object.keys(conditions) as (keyof typeof conditions)[]) {
+            if (!conditions[key]) { delete since[key]; continue; }
+            since[key] ??= nowMs;
+            if (nowMs - since[key]! >= BREACH_MS[key]) {
+              delete since[key];
+              void reportFlag(key);
+            }
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    };
+    void loop();
+    return () => { stopped = true; };
+  }, [live, stream, reportFlag]);
+
+  // Keep the camera on during the interview.
+  useEffect(() => {
+    if (live && !stream && !cameraBusy) void connectCamera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
+
+  const saveAnswer = useCallback((questionId: string, text: string) => {
+    const answer = [answers.current[questionId], text].filter(Boolean).join("\n").slice(0, 8000);
+    answers.current[questionId] = answer;
+    request(token, "/answer", "PUT", { id: questionId, answer }).catch(() => {
+      setError("An answer could not be saved. Check your connection.");
+    });
+  }, [token]);
+
+  const done = Boolean(session?.submitted || submittedAt);
+  const flagLimit = session?.flagLimit ?? 3;
 
   return (
     <main className={ui.experience}>
       <header className={ui.brand}>
         <Image src="/pp_logo2.png" width={176} height={34} alt="ProductPointers" priority />
       </header>
-      {session?.submitted ? (
+      {done ? (
         <section className={ui.completed} aria-labelledby="interview-completed">
-          <CircleCheck size={48} aria-hidden />
-          <h1 id="interview-completed">Interview completed.</h1>
-          <p>Your responses have been submitted. The admissions team will review them alongside your application.</p>
+          {session?.disqualified ? <ShieldAlert size={48} aria-hidden /> : <CircleCheck size={48} aria-hidden />}
+          <p className={ui.eyebrow}>{session?.disqualified ? "Interview ended" : "Interview submitted"}</p>
+          <h1 id="interview-completed">{session?.disqualified ? "Your interview has ended." : "Interview completed."}</h1>
+          {session?.disqualified
+            ? <p>The interview ended after {flagLimit} proctoring warnings. Your responses so far have been submitted for review.</p>
+            : <p>Thank you. Your interview has been submitted successfully. The ProductPointers team will review your responses and share the next steps with you by email.</p>}
+          {submittedAt && <p className={styles.hint}><strong>Submitted securely</strong><br />
+            {new Date(submittedAt).toLocaleString("en-NG", { dateStyle: "long", timeStyle: "short" })}</p>}
+          <p className={styles.hint}>You can safely close this window.</p>
         </section>
       ) : session && !session.deadline ? (
         <CandidateInterviewSetup
+          token={token}
           stream={stream}
           cameraBusy={cameraBusy}
           connectCamera={connectCamera}
@@ -226,18 +268,30 @@ export function CandidateInterview() {
           onMicrophone={setMicrophone}
           speaker={speaker}
           onSpeaker={setSpeaker}
-          onStart={() => void action(async () => {
-            const started = await request<Session>(token, "/start", "POST");
-            setNow(Date.now());
-            setSession(started);
-          })}
+          onStart={() => void (async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const started = await request<Session>(token, "/start", "POST");
+              setNow(Date.now());
+              setSession(started);
+              setIndex(0);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Could not start the interview.");
+            } finally {
+              setBusy(false);
+            }
+          })()}
           starting={busy}
           error={error || cameraError}
         />
       ) : question && session ? (
         <div className={ui.layout}>
-          <section className={ui.roomMedia} aria-label="Interview controls">
-            <MediaPreview stream={hasTime ? stream : null} cameraOn={hasTime && Boolean(stream)} />
+          <section className={ui.roomMedia} aria-label="Interview room">
+            <div className={ui.stage}>
+              <MediaPreview stream={stream} cameraOn={Boolean(stream)} videoRef={video} />
+              <span className={ui.recording}><span aria-hidden />Interview recording</span>
+            </div>
             {captions && (
               <p className={ui.caption} aria-label="What Kome is saying">
                 {komeSays.text || "Kome's words appear here when the interviewer speaks."}
@@ -245,75 +299,69 @@ export function CandidateInterview() {
             )}
             {/* Screen readers hear each finished reply once, not every streamed word. */}
             <p className={ui.srOnly} aria-live="polite">{captions && komeSays.done ? komeSays.text : ""}</p>
-            <div className={ui.actions}>
-              <button type="button" className={styles.secondary} aria-pressed={!muted} disabled={!hasTime} onClick={() => setMuted(value => !value)}>
-                {muted ? <MicOff size={17} aria-hidden /> : <Mic size={17} aria-hidden />}Microphone
+            {warning && (
+              <div className={ui.warning} role="alert">
+                <strong>Warning {warning.count} of {warning.limit}</strong>
+                <span>{FLAG_MESSAGES[warning.type]} {warning.count < warning.limit ? `A ${ordinal(warning.limit)} warning ends the interview.` : ""}</span>
+              </div>
+            )}
+            <div className={ui.controlBar}>
+              <span className={ui.control}><Mic size={17} aria-hidden />Mic on</span>
+              <span className={ui.control}>{stream ? <Video size={17} aria-hidden /> : <VideoOff size={17} aria-hidden />}{stream ? "Camera on" : "Camera off"}</span>
+              <button type="button" className={ui.control} aria-pressed={captions} onClick={() => setCaptions(value => !value)}>
+                <Captions size={17} aria-hidden />Captions
               </button>
-              <button type="button" className={styles.secondary} aria-pressed={Boolean(stream) && hasTime} disabled={cameraBusy || !hasTime}
-                onClick={() => stream ? stopCamera() : void connectCamera()}>
-                {stream ? <Video size={17} aria-hidden /> : <VideoOff size={17} aria-hidden />}{cameraBusy ? "Connecting…" : "Camera"}
-              </button>
-              <button type="button" className={styles.secondary} aria-pressed={captions} onClick={() => setCaptions(value => !value)}>
-                <Captions size={17} aria-hidden />{captions ? "Hide captions" : "Show captions"}
-              </button>
-              <button type="button" className={styles.secondary} onClick={() => setDialog("help")}>
+              <button type="button" className={ui.control} onClick={() => setDialog("help")}>
                 <CircleHelp size={17} aria-hidden />Help
               </button>
+              <span className={ui.connection} data-state={voice.state}>
+                {voice.state === "failed" ? "Disconnected" : voice.state === "connecting" ? "Connecting…" : "Connected"}
+                <small>{voice.state === "speaking" ? "Kome is speaking" : voice.state === "listening" ? "Your turn" : voice.state === "connecting" ? "Please wait" : voice.state === "failed" ? "Reconnect to continue" : ""}</small>
+              </span>
               <button type="button" className={ui.danger} disabled={busy} onClick={() => setDialog("end")}>End interview</button>
             </div>
-            {cameraError && <p role="alert">{cameraError}</p>}
-            {hasTime && (
-              <CandidateVoice
-                key={question.id}
-                minutes={remaining / 60}
-                candidate={{
-                  microphone,
-                  speaker,
-                  muted: muted || busy,
-                  connect: (sdp, signal) => request(token, "/voice", "POST", { id: question.id, sdp }, signal),
-                  transcript: text => update([currentDraft.current, text].filter(Boolean).join("\n").slice(0, 8000)),
-                  speech: (text, done) => setKomeSays({ text, done }),
-                }}
-              />
+            {voice.state === "failed" && (
+              <div className={ui.reconnect}>
+                <p role="alert">{voice.message}</p>
+                <button type="button" className={styles.primary} onClick={() => setVoiceRun(run => run + 1)}>Reconnect</button>
+              </div>
             )}
+            {cameraError && <p role="alert">{cameraError}</p>}
+            {live && <CandidateVoice
+              key={voiceRun}
+              active={live}
+              handlers={{
+                microphone,
+                speaker,
+                maxFollowUps: session.maxFollowUps ?? 2,
+                startQuestionId: question.id,
+                questionIds: session.questions!.map(q => q.id),
+                connect: (startId, sdp, signal) => request(token, "/voice", "POST", { id: startId, sdp }, signal),
+                transcript: saveAnswer,
+                question: (id) => {
+                  const next = session.questions!.findIndex(q => q.id === id);
+                  if (next >= 0) setIndex(next);
+                },
+                speech: (text, isDone) => setKomeSays({ text, done: isDone }),
+                state: (state, message) => setVoice({ state, message }),
+                finished: () => void submit(),
+              }}
+            />}
           </section>
-          <section className={ui.panel} aria-label="Interview questions">
+          <section className={ui.panel} aria-label="Current question">
             <div className={ui.progress}>
               <div className={ui.questionProgress}>
-                <strong>Question {index + 1} of {session.questions!.length}</strong>
+                <strong>Question group {index + 1} of {session.questions!.length}</strong>
                 <time>{formatTime(remaining)} remaining</time>
               </div>
-              <progress aria-label="Interview question progress" value={index + 1} max={session.questions!.length} />
+              <progress aria-label="Interview progress" value={index + 1} max={session.questions!.length} />
             </div>
             <div className={ui.panelInner}>
-              <h1>{question.group}</h1>
-              {index === 0 && <p className={styles.hint}>{session.intro}</p>}
+              <p className={ui.eyebrow}>{question.group}</p>
+              <h1>{TITLES[question.id] ?? question.group}</h1>
               <p className={ui.questionPrompt}>{question.prompt}</p>
-              <div className={ui.transcript} aria-labelledby="candidate-answer">
-                <h2 id="candidate-answer">Your spoken answer</h2>
-                <p>{draft || "Your transcript will appear here after you speak."}</p>
-              </div>
-              <p role="status">{hasTime ? saved : "Time is up. Submit your saved answers."}</p>
+              <p className={styles.hint}>Speak naturally and use examples from your experience. You don&apos;t need to rush. When you finish an answer, stop talking and Kome will move on.</p>
               {error && <p className={styles.error} role="alert">{error}</p>}
-              <div className={styles.buttonRow}>
-                {hasTime && <>
-                  <button type="button" className={styles.secondary} disabled={busy} onClick={() => void action(save)}>Save answer</button>
-                  {index > 0 && (
-                    <button type="button" className={styles.secondary} disabled={busy} onClick={() => void action(async () => {
-                      await save();
-                      move(index - 1);
-                    })}>Previous question</button>
-                  )}
-                </>}
-                {hasTime && index + 1 < session.questions!.length ? (
-                  <button type="button" className={styles.primary} disabled={busy} onClick={() => void action(async () => {
-                    await save();
-                    move(index + 1);
-                  })}>Next question</button>
-                ) : (
-                  <button type="button" className={styles.primary} disabled={busy} onClick={() => setDialog("end")}>Submit interview</button>
-                )}
-              </div>
             </div>
           </section>
         </div>
@@ -324,15 +372,20 @@ export function CandidateInterview() {
         </section>
       )}
       {dialog === "end" && (
-        <ProgramDialog title="End your interview?" close={() => setDialog(null)} save="Submit interview" danger submit={submit}>
-          <p>Submitting ends the interview and sends your answers for review.</p>
+        <ProgramDialog title="End your interview?" close={() => setDialog(null)} save="End interview" danger submit={submit}>
+          <p>Ending your interview will submit the responses recorded so far. You won&apos;t be able to return to this session after submission.</p>
         </ProgramDialog>
       )}
       {dialog === "help" && (
         <ProgramDialog title="Interview help" close={() => setDialog(null)}>
-          <p>If your microphone stops working, check your browser permissions and reconnect with Speak with interviewer.</p>
+          <p>Kome asks each question aloud. Answer naturally, then stop talking when you are done; Kome moves on by itself.</p>
+          <p>Keep your face in the camera frame and face the screen. If the voice connection drops, select Reconnect: the interview resumes from your current question and the timer keeps running.</p>
         </ProgramDialog>
       )}
     </main>
   );
+}
+
+function ordinal(n: number) {
+  return n === 3 ? "third" : n === 2 ? "second" : `${n}th`;
 }

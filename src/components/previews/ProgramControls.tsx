@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import styles from "./program.module.css";
 import interviewStyles from "./interview.module.css";
 
-export function Badge({ tone, children }: { tone: "green" | "muted"; children: ReactNode }) {
+export function Badge({ tone, children }: { tone: "green" | "muted" | "amber"; children: ReactNode }) {
   return <span className={styles.badge} data-tone={tone}>{children}</span>;
 }
 
