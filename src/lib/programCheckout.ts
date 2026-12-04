@@ -161,6 +161,8 @@ const SUCCESS_CODES = new Set(["00", "0", "200", "201"]);
 export async function checkProgramAvailability(code: string, signal?: AbortSignal): Promise<Availability> {
   let res: Response;
   const plansRequest = fetchPaymentPlans(code, signal);
+  // If we bail out early (abort, 404…) nobody awaits this; don't leave an unhandled rejection behind.
+  plansRequest.catch(() => {});
   try {
     res = await fetch(`${API_BASE_URL}/program/get-by-code/${encodeURIComponent(code)}`, {
       headers: { Accept: "application/json" },
