@@ -64,6 +64,8 @@ export const metadata: Metadata = {
   icons: {
     icon: "/images/favicon.png",
   },
+  // Light-only design: stops browser auto-dark / force-dark from recolouring the pages.
+  other: { "color-scheme": "light only" },
 };
 
 export default function RootLayout({
