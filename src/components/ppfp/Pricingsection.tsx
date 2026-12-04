@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronUp } from "lucide-react";
 import { currencies, useLiveRates } from "@/lib/useLiveRates";
-import { checkoutHref } from "@/lib/programCheckout";
+import { checkoutHref, checkProgramAvailability, type Availability } from "@/lib/programCheckout";
 import styles from "./pricing.module.css";
 
 const plans = [
@@ -24,17 +25,6 @@ const plans = [
     ],
     cta: "Enrol Now",
     featured: true,
-  },  {
-    id: "three",
-    eyebrow: "Pay in 3 installments",
-    title: "Split your tuition into three payments",
-    amount: 110000,
-    features: [
-      "Total: ₦330,000",
-      "Full program access",
-      "Three flexible instalments",
-    ],
-    cta: "Choose This Plan",
   },
   {
     id: "two",
@@ -48,16 +38,61 @@ const plans = [
     ],
     cta: "Choose This Plan",
   },
+{
+    id: "three",
+    eyebrow: "Pay in 3 installments",
+    title: "Split your tuition into three payments",
+    amount: 110000,
+    features: [
+      "Total: ₦330,000",
+      "Full program access",
+      "Three flexible instalments",
+    ],
+    cta: "Choose This Plan",
+  },
 ];
 
+/** Static plans overlaid with live backend pricing (get-by-code fee + payment plans). */
+function useLivePlans() {
+  const [availability, setAvailability] = useState<Availability>({ state: "checking" });
+  useEffect(() => {
+    const controller = new AbortController();
+    checkProgramAvailability("PPFP", controller.signal).then(setAvailability).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  if (availability.state !== "open") return plans;
+  const { feeNgn, paymentPlans } = availability;
+  const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+  const planFor = (n: number) => paymentPlans.find((p) => p.numberOfInstallments === n);
+
+  return plans.map((plan) => {
+    const count = plan.id === "once" ? 1 : plan.id === "two" ? 2 : 3;
+    const backend = planFor(count);
+    if (count === 1) {
+      const amount = backend?.installments[0]?.amountNgn ?? feeNgn;
+      return amount ? { ...plan, amount } : plan;
+    }
+    if (!backend || backend.installments.length === 0) return plan;
+    const total = backend.installments.reduce((sum, i) => sum + i.amountNgn, 0);
+    return {
+      ...plan,
+      amount: backend.installments[0].amountNgn,
+      features: [`Total: ${naira(total)}`, ...plan.features.slice(1)],
+    };
+  });
+}
+
 export default function PricingSection() {
-  const { currency, setCurrency, formatLive, loading, isLive, error } = useLiveRates(300000);
+  const livePlans = useLivePlans();
+  const fullFee = livePlans.find((p) => p.id === "once")?.amount ?? 300000;
+  const { currency, setCurrency, formatLive, loading, isLive, error } = useLiveRates(fullFee);
   return (
     <section id="pricing" className={styles.section} aria-labelledby="ppfp-pricing-title">
       <div className={styles.container}>
         <header className={styles.header}><p>Pricing</p><h2 id="ppfp-pricing-title">Invest in the fintech expertise<br className={styles.desktopBreak} /> you can take with you.</h2></header>
         <div className={styles.table}>
-          {plans.map(plan => <article key={plan.id} className={`${styles.plan} ${plan.featured ? styles.featured : ""}`}>
+          {livePlans.map(plan => <article key={plan.id} className={`${styles.plan} ${plan.featured ? styles.featured : ""}`}>
             <div className={styles.planHeader}><p>{plan.eyebrow}</p>{plan.featured && <span>Recommended</span>}</div>
             <h3>{plan.title}</h3>
             <p className={styles.price}>{formatLive(plan.amount)}</p>
