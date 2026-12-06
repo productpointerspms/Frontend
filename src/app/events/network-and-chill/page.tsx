@@ -49,7 +49,7 @@ const vibes = [
 const facilitators = [
   { session: "Session 01", tone: "pink", name: "Prince Ekpenyong", image: "prince-ekpenyong.jpg", focus: "50% 6%", title: "Thinking Beyond the Roadmap: The Realities of Product Strategy", description: "A conversation on how product strategy is shaped, challenged and executed in the real world." },
   { session: "Session 02", tone: "amber", name: "Tracy Ogilo", image: "tracy-ogilo.jpg", title: "From PM to Founder: What Building Your Own Product Teaches You About Product Management", description: "An open conversation about the transition from managing products to building a business around one." },
-  { session: "Session 03", tone: "purple", name: "Seyifunmi Olafioye", image: "seyifunmi-olafioye.png", title: "Positioning for 2027: Mapping Your Next Chapter as a Product Manager", description: "A conversation on setting career goals, identifying growth opportunities, building relevant skills and creating a practical roadmap for the year ahead." },
+  { session: "Session 03", tone: "purple", name: "Seyifunmi Olafioye", image: "seyifunmi-olafioye.png", focus: "50% 10%", title: "Positioning for 2027: Mapping Your Next Chapter as a Product Manager", description: "A conversation on setting career goals, identifying growth opportunities, building relevant skills and creating a practical roadmap for the year ahead." },
 ] as const;
 
 const passes = [
