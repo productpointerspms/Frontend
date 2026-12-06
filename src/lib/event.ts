@@ -9,6 +9,7 @@ import { isUserSafe, NETWORK_COPY } from "./userMessage";
 //   GET  /event/tickets/{reference}/status  — is the ticket's payment confirmed?
 
 export const NOVEMBER_EVENT_SLUG = "november-to-remember";
+export const NETWORK_CHILL_EVENT_SLUG = "network-and-chill";
 
 export type TierStatus = "ON_SALE" | "SOLD_OUT" | "NOT_STARTED" | "UPCOMING" | "ENDED" | (string & {});
 export type TicketStatus = "PENDING" | "PAID" | (string & {});
@@ -73,6 +74,8 @@ export interface CheckoutPayload {
   expectations?: string;
   /** Optional; the backend locks the discounted price on the ticket. Omit when no code is applied. */
   discountCode?: string;
+  /** Which ticket tier to buy, for events with several on sale at once. Omit to use the tier currently on sale. */
+  tierId?: string;
 }
 
 export type DiscountType = "PERCENT" | "FIXED" | (string & {});

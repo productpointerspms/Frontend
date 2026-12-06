@@ -50,3 +50,8 @@
 .was{font-size:16px;font-weight:500;color:#8a8494}
 /* Inputs under 16px make iOS Safari zoom on focus. */
 @media(max-width:700px){.discount input{font-size:16px}.discountApplied{grid-column:1/2}.was{font-size:14px}}
+
+.ticketChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.ticketChoices button{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 14px;border:1.5px solid #d9cdf3;border-radius:14px;background:#fff;color:#141020;text-align:left;cursor:pointer;font:inherit}
+.ticketChoices button strong{font-size:14px}.ticketChoices button span{font-size:13px;color:#616064}
+.ticketChoices button.choiceActive{border-color:#5818d0;background:#f2edfb;box-shadow:0 0 0 2px #5818d02e}
