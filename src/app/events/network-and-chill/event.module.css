@@ -47,9 +47,8 @@
 .countdownSparks{position:absolute;left:412px;top:-6px}
 .heroArtwork{position:relative;padding-top:0}
 .photoFrame{position:relative;padding:19px 28px 16px;border:1px solid rgb(255 255 255 / 30%);border-radius:20px;background:rgb(255 255 255 / 14%);box-shadow:0 10px 40px rgb(37 8 90 / 25%)}
-.photoStage{position:relative;height:590px;overflow:hidden;border-radius:12px;background:#2a1450 url(/images/network-and-chill/hero.jpg) center/cover}
-.photoStage::before{content:"";position:absolute;inset:0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.heroPhoto{position:relative;display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.photoStage{position:relative;height:590px;overflow:hidden;border-radius:12px;background:#2a1450}
+.heroPhoto{object-fit:cover;object-position:50% 40%}
 .pin{position:absolute;z-index:2;left:229px;top:-17px;width:46px;height:auto;filter:drop-shadow(0 6px 6px rgb(40 0 80 / 35%))}
 .photoCaption{position:absolute;left:46px;right:46px;bottom:34px;padding:18px 23px 17px;border:1px solid rgb(255 255 255 / 30%);border-radius:10px;background:rgb(40 24 60 / 42%);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .photoCaption>div{display:flex;align-items:center;justify-content:space-between;gap:12px}

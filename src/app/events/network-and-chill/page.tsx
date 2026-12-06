@@ -47,9 +47,9 @@ const vibes = [
 ];
 
 const facilitators = [
-  { session: "Session 01", tone: "pink", name: "Prince Ekpenyong", image: "prince-ekpenyong.jpg", title: "Thinking Beyond the Roadmap: The Realities of Product Strategy", description: "A conversation on how product strategy is shaped, challenged and executed in the real world." },
+  { session: "Session 01", tone: "pink", name: "Prince Ekpenyong", image: "prince-ekpenyong.jpg", focus: "50% 6%", title: "Thinking Beyond the Roadmap: The Realities of Product Strategy", description: "A conversation on how product strategy is shaped, challenged and executed in the real world." },
   { session: "Session 02", tone: "amber", name: "Tracy Ogilo", image: "tracy-ogilo.jpg", title: "From PM to Founder: What Building Your Own Product Teaches You About Product Management", description: "An open conversation about the transition from managing products to building a business around one." },
-  { session: "Session 03", tone: "purple", name: "Seyifunmi Olafioye", image: "seyifunmi-olafioye.jpg", title: "Positioning for 2027: Mapping Your Next Chapter as a Product Manager", description: "A conversation on setting career goals, identifying growth opportunities, building relevant skills and creating a practical roadmap for the year ahead." },
+  { session: "Session 03", tone: "purple", name: "Seyifunmi Olafioye", image: "seyifunmi-olafioye.png", title: "Positioning for 2027: Mapping Your Next Chapter as a Product Manager", description: "A conversation on setting career goals, identifying growth opportunities, building relevant skills and creating a practical roadmap for the year ahead." },
 ] as const;
 
 const passes = [
@@ -161,7 +161,7 @@ export default function NetworkAndChillPage() {
           <div className={styles.heroArtwork}>
             <div className={styles.photoFrame}>
               <Pin />
-              <div className={styles.photoStage}><Image src="/images/network-and-chill/hero.jpg" alt="ProductPointers community members posing together at a past event" width={442} height={442} className={styles.heroPhoto} sizes="(max-width: 1150px) 90vw, 442px" priority /></div>
+              <div className={styles.photoStage}><Image src="/images/network-and-chill/hero.jpg" alt="ProductPointers community members posing together at a past event" fill className={styles.heroPhoto} sizes="(max-width: 1150px) 90vw, 442px" priority /></div>
               <div className={styles.photoCaption}>
                 <div><strong>END-OF-YEAR GET-TOGETHER</strong><span>LAGOS 2026</span></div>
                 <p>JJT PARK, ALAUSA, IKEJA</p>
@@ -206,7 +206,7 @@ export default function NetworkAndChillPage() {
             {facilitators.map((item, index) => (
               <article key={item.name} className={`${styles.facilitator} ${index % 2 === 1 ? styles.reverse : ""}`}>
                 <div className={styles.facilitatorPhoto}>
-                  <Image src={`/images/network-and-chill/${item.image}`} alt={`${item.name}, facilitator`} width={494} height={360} sizes="(max-width: 767px) 100vw, 494px" />
+                  <Image src={`/images/network-and-chill/${item.image}`} alt={`${item.name}, facilitator`} width={494} height={360} sizes="(max-width: 767px) 100vw, 494px" style={"focus" in item ? { objectPosition: item.focus } : undefined} />
                   <span className={`${styles.sessionPill} ${styles[item.tone]}`}>{item.session}</span>
                 </div>
                 <div className={styles.facilitatorBody}>
