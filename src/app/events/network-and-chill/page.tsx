@@ -76,7 +76,7 @@ const passes = [
     id: "growth", tone: "amber", name: "Growth Pass", tagline: "Full experience + Merch + Mentorship", price: "₦34,500",
     description: "Get the complete experience, exclusive goodies and dedicated mentorship.",
     heading: "Everything in Community Pass, plus:",
-    features: ["Exclusive ProductPointers merchandise and goodies", "One free one-hour mentorship session with a Global Product Manager"],
+    features: ["Exclusive ProductPointers merchandise and goodies", "One free one-hour mentorship session with The-Global'PM"],
     badge: "Most complete experience",
   },
 ] as const;
