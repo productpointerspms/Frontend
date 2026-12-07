@@ -45,10 +45,11 @@ export async function relay(res: Response): Promise<Response> {
 }
 
 /** For server components: the event, or null if the API is unreachable. */
-export async function fetchEvent(slug: string): Promise<EventDetails | null> {
+export async function fetchEvent(slug: string, options: { fresh?: boolean } = {}): Promise<EventDetails | null> {
   try {
     const res = await eventApiFetch(`/event/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 60 },
+      // `fresh` skips the data cache, for pages whose ticket status must never be stale.
+      ...(options.fresh ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
     });
     return await unwrapEnvelope<EventDetails>(res, "Could not load the event");
   } catch (err) {

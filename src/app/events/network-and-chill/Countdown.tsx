@@ -5,10 +5,13 @@ import { Hourglass } from "lucide-react";
 import styles from "./event.module.css";
 
 // Saturday 12 December 2026, 11:00 AM WAT (arrival opens).
-const startsAt = Date.parse("2026-12-12T11:00:00+01:00");
+const FALLBACK_STARTS_AT = Date.parse("2026-12-12T11:00:00+01:00");
 const labels = ["Days", "Hours", "Mins", "Secs"];
 
-export default function Countdown() {
+export default function Countdown({ startsAt: startsAtIso }: { startsAt?: string }) {
+  // The API date is the source of truth, so the countdown can't drift from the real event.
+  const parsed = startsAtIso ? Date.parse(startsAtIso) : NaN;
+  const startsAt = Number.isNaN(parsed) ? FALLBACK_STARTS_AT : parsed;
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
@@ -16,7 +19,7 @@ export default function Countdown() {
     update();
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [startsAt]);
 
   const seconds = remaining === null ? null : Math.floor(remaining / 1000);
   const values = seconds === null ? [null, null, null, null] : [

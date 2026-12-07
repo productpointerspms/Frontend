@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, CheckCircle2, Clock3, Loader2, Mail, MailCheck, MapPin, XCircle } from "lucide-react";
-import { formatEventDate, formatMoney, getTicketStatus, type TicketStatusResult } from "@/lib/event";
+import { EventApiError, formatEventDate, formatMoney, getTicketStatus, type TicketStatusResult } from "@/lib/event";
 import checkout from "@/components/checkout/checkout.module.css";
 import styles from "./success.module.css";
 
@@ -11,12 +11,13 @@ import styles from "./success.module.css";
 const POLL_INTERVAL_MS = 3000;
 const POLL_TIMEOUT_MS = 60000;
 
-type View = "verifying" | "paid" | "failed" | "timedOut";
+type View = "verifying" | "paid" | "failed" | "timedOut" | "notFound";
 
 const VIEWS: Record<View, { step: string; heading: string; title: string; icon: React.ReactNode; tone: string }> = {
   verifying: { step: "CONFIRMING PAYMENT", heading: "Payment", title: "Confirming your ticket…", icon: <Loader2 className={styles.spin} />, tone: styles.pending },
   paid: { step: "ALL DONE", heading: "Payment Confirmed", title: "You're in!", icon: <CheckCircle2 />, tone: styles.paid },
   failed: { step: "PAYMENT", heading: "Payment Not Completed", title: "Your payment didn't go through", icon: <XCircle />, tone: styles.failed },
+  notFound: { step: "PAYMENT", heading: "Ticket Not Found", title: "We couldn't find this ticket", icon: <XCircle />, tone: styles.failed },
   timedOut: { step: "ALMOST THERE", heading: "Payment", title: "Your confirmation is on its way", icon: <MailCheck />, tone: styles.pending },
 };
 
@@ -45,7 +46,9 @@ export default function TicketConfirmation({ reference }: { reference: string })
         if (result.status === "PAID") return setView("paid");
         // Anything other than PENDING (FAILED, CANCELLED, EXPIRED…) is final.
         if (result.status !== "PENDING") return setView("failed");
-      } catch {
+      } catch (err) {
+        // A 404 means the reference is wrong (e.g. an edited URL); retrying won't help.
+        if (err instanceof EventApiError && err.kind === "unavailable") return !cancelled && setView("notFound");
         // Transient errors shouldn't stop polling — keep trying until the deadline.
       }
       if (cancelled) return;
@@ -64,8 +67,9 @@ export default function TicketConfirmation({ reference }: { reference: string })
   const eventHref = `/events/${ticket?.eventSlug ?? "network-and-chill"}`;
   const message = {
     verifying: "Hang tight while we confirm your payment. This usually takes a few seconds — please don't close this page.",
-    paid: `Your ${ticket?.tierName ?? "ticket"} for ${ticket?.eventTitle ?? "Network & Chill"} is confirmed. We've emailed your ticket and joining details.`,
+    paid: `Your NETWORK & CHILL ticket is confirmed${ticket?.tierName ? ` (${ticket.tierName})` : ""}. We've emailed your confirmation.`,
     failed: "We couldn't confirm a payment for this ticket, so your seat isn't reserved yet. Try again, or if you were charged, contact support with the reference below.",
+    notFound: "Check that you opened the link from your payment confirmation. If you were charged, contact support with your payment reference.",
     timedOut: "We're still finalising your payment. Your confirmation email is on its way — no action needed. If it doesn't arrive within a few minutes, contact support with the reference below.",
   }[view];
 
@@ -85,7 +89,7 @@ export default function TicketConfirmation({ reference }: { reference: string })
           </div>
 
           <dl className={styles.summary}>
-            {ticket && <div><dt>Ticket</dt><dd>{ticket.tierName}</dd></div>}
+            {ticket && <div><dt>Package</dt><dd>{ticket.tierName}</dd></div>}
             {ticket && <div><dt>Amount paid</dt><dd>{view === "paid" ? formatMoney(ticket.amount, ticket.currency) : "—"}</dd></div>}
             {ticket?.paidAt && <div><dt>Paid on</dt><dd>{formatEventDate(ticket.paidAt)}</dd></div>}
             <div className={styles.wide}><dt>Reference</dt><dd>{reference}</dd></div>
@@ -95,7 +99,7 @@ export default function TicketConfirmation({ reference }: { reference: string })
             <div className={checkout.event}>
               <p className={checkout.eyebrow}>WHAT HAPPENS NEXT</p>
               <ol className={styles.next}>
-                <li><Mail /> Check your inbox (and spam folder) for your ticket and joining link.</li>
+                <li><Mail /> Check your inbox (and spam folder) for your confirmation email.</li>
                 <li><CalendarDays /> Save the date: Saturday, 12 December 2026.</li>
                 <li><Clock3 /> Arrive between 11:00 AM and 12:00 PM.</li>
                 <li><MapPin /> Venue: JJT Park, Alausa, Ikeja, Lagos.</li>

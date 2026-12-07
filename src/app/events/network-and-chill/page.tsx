@@ -5,6 +5,8 @@ import { ArrowRight, CalendarDays, Check, CircleCheck, Clock3, MapPin, UserRound
 import Countdown, { Sparks } from "./Countdown";
 import CopyLinkButton from "./CopyLinkButton";
 import VenueMap from "./VenueMap";
+import { fetchEvent } from "@/lib/eventApi.server";
+import { NETWORK_CHILL_EVENT_SLUG, formatMoney, tierStatusLabel, type EventDetails, type EventTier } from "@/lib/event";
 import styles from "./event.module.css";
 
 export const metadata: Metadata = {
@@ -20,10 +22,15 @@ const MAP_QUERY = `${VENUE_NAME}, by House of Assembly, beside Lagos State Secre
 const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(MAP_QUERY)}`;
 const DIRECTIONS_URL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(MAP_QUERY)}`;
 
-// Ticketing for this event isn't on the event API yet, so purchase and RSVP actions route to the team.
-// Point these at the real checkout / RSVP links (or env vars) once they exist.
-const RSVP_HREF = process.env.NEXT_PUBLIC_NETWORK_CHILL_RSVP_URL || "/contact?interest=network-and-chill-rsvp";
+// Ticket status and RSVP availability change live, so render on every request instead of a cached build.
+export const dynamic = "force-dynamic";
+
+const RSVP_HREF = "/events/network-and-chill/rsvp";
 const ticketHref = (pass: string) => `/events/network-and-chill/checkout?pass=${pass}`;
+
+/** The API's tier for a design pass ("Experience Pass" → "experience"). Names come from the backend, so match loosely. */
+const tierForPass = (event: EventDetails | null, passId: string): EventTier | undefined =>
+  event?.tiers.find(tier => tier.name.toLowerCase().includes(passId));
 
 const eventFacts = [
   { icon: CalendarDays, tone: "pink", text: "Saturday, 12 December 2026" },
@@ -135,7 +142,10 @@ function WavyUnderline() {
   );
 }
 
-export default function NetworkAndChillPage() {
+export default async function NetworkAndChillPage() {
+  const event = await fetchEvent(NETWORK_CHILL_EVENT_SLUG, { fresh: true });
+  // If the API is unreachable we keep the RSVP entry points (the form reports its own errors) rather than hiding them.
+  const rsvpOpen = event ? Boolean(event.freeRsvpEnabled) : true;
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
@@ -152,10 +162,10 @@ export default function NetworkAndChillPage() {
             <EventFacts />
             <div className={styles.heroActions}>
               <Link href="#tickets" className={styles.primaryCta}>GET YOUR TICKETS <ArrowRight size={22} aria-hidden="true" /></Link>
-              <Link href={RSVP_HREF} className={styles.outlineCta}>ALREADY PART OF PRODUCTPOINTERS? RSVP FOR FREE</Link>
+              {rsvpOpen && <Link href={RSVP_HREF} className={styles.outlineCta}>ALREADY PART OF PRODUCTPOINTERS? RSVP FOR FREE</Link>}
             </div>
             <p className={styles.heroNote}>Free for ProductPointers alumni and community members. Public attendees can choose from our ticket packages.</p>
-            <Countdown />
+            <Countdown startsAt={event?.startsAt} />
           </div>
 
           <div className={styles.heroArtwork}>
@@ -229,25 +239,33 @@ export default function NetworkAndChillPage() {
             <p className={`${styles.headingNote} ${styles.mutedNote}`}>Coming from outside the ProductPointers community? Choose the ticket package that works best for you. Each option gives you access to the event and all three product conversations, with additional benefits as you move up the tiers.</p>
           </div>
           <div className={styles.passGrid}>
-            {passes.map(pass => (
+            {passes.map(pass => {
+              const tier = tierForPass(event, pass.id);
+              // No tier data (API down / not configured yet): stay purchasable, checkout reports its own errors.
+              const onSale = !event || !tier || tier.status === "ON_SALE";
+              const closedLabel = tier ? (tierStatusLabel(tier.status) === "Not yet active" ? "Coming soon" : tierStatusLabel(tier.status)) : "";
+              return (
               <article key={pass.id} className={`${styles.pass} ${styles[`pass_${pass.tone}`]}`}>
                 {"badge" in pass && <span className={styles.passBadge}>{pass.badge}</span>}
                 <h3>{pass.name}</h3>
                 <p className={styles.passTagline}>{pass.tagline}</p>
-                <p className={styles.price}>{pass.price}</p>
+                <p className={styles.price}>{tier ? formatMoney(tier.price, tier.currency) : pass.price}</p>
                 <p className={styles.passDescription}>{pass.description}</p>
                 <hr />
                 <p className={styles.passHeading}>{pass.heading}</p>
                 <ul>{pass.features.map(feature => <li key={feature}><Check size={18} strokeWidth={2.2} aria-hidden="true" />{feature}</li>)}</ul>
-                <Link href={ticketHref(pass.id)} className={styles.passCta}>Get the {pass.name.replace(/ pass$/i, "")} pass</Link>
+                {onSale
+                  ? <Link href={ticketHref(pass.id)} className={styles.passCta}>Get the {pass.name.replace(/ pass$/i, "")} pass</Link>
+                  : <span className={`${styles.passCta} ${styles.passCtaDisabled}`} role="button" aria-disabled="true">{closedLabel}</span>}
               </article>
-            ))}
+              );
+            })}
           </div>
           <p className={styles.passFootnote}>All three public ticket packages include event access, lunch, networking, games and access to the three product conversation sessions.</p>
         </div>
       </section>
 
-      <section className={styles.callout}>
+      {rsvpOpen && <section className={styles.callout}>
         <div className={`${styles.container} ${styles.calloutCard}`}>
           <div>
             <p className={styles.calloutPill}>Community access callout</p>
@@ -256,7 +274,7 @@ export default function NetworkAndChillPage() {
           </div>
           <Link href={RSVP_HREF} className={styles.whiteCta}>CONFIRM MY FREE ATTENDANCE</Link>
         </div>
-      </section>
+      </section>}
 
       <section className={styles.venue}>
         <div className={styles.container}>
@@ -319,7 +337,7 @@ export default function NetworkAndChillPage() {
           <EventFacts className={styles.closingFacts} />
           <div className={`${styles.heroActions} ${styles.closingActions}`}>
             <Link href="#tickets" className={styles.pinkCta}>GET YOUR TICKETS <ArrowRight size={22} aria-hidden="true" /></Link>
-            <Link href={RSVP_HREF} className={styles.outlineCta}>ALREADY PART OF PRODUCTPOINTERS? RSVP FOR FREE</Link>
+            {rsvpOpen && <Link href={RSVP_HREF} className={styles.outlineCta}>ALREADY PART OF PRODUCTPOINTERS? RSVP FOR FREE</Link>}
           </div>
         </div>
       </section>

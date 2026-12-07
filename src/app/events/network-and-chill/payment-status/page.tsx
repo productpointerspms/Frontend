@@ -14,8 +14,8 @@ export default async function TicketSuccessPage({
 }) {
   const params = await searchParams;
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-  // Paystack returns ?reference=, Flutterwave ?tx_ref=.
-  const reference = first(params.reference) ?? first(params.tx_ref);
+  // Paystack returns ?reference= and ?trxref= (same value), Flutterwave ?tx_ref=.
+  const reference = first(params.reference) ?? first(params.trxref) ?? first(params.tx_ref);
   if (!reference) redirect("/events/network-and-chill");
 
   return <TicketConfirmation reference={reference} />;
