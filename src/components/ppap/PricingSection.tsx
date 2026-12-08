@@ -9,7 +9,7 @@ import {
 
 import { useLiveRates, currencies } from "@/lib/useLiveRates";
 import { bricolage } from "@/lib/fonts";
-import { checkoutHref } from "@/lib/programCheckout";
+import { checkoutHref, checkProgramAvailability, type Availability } from "@/lib/programCheckout";
 import styles from "./pricing.module.css";
 
 // Headings share the PPIP display face — variable weight covers 200-800.
@@ -178,8 +178,47 @@ const CurrencySelector = ({
   );
 };
 
+/** Static plans overlaid with live backend pricing (get-by-code fee + payment plans). */
+function useLivePlans() {
+  const [availability, setAvailability] = useState<Availability>({ state: "checking" });
+  useEffect(() => {
+    const controller = new AbortController();
+    checkProgramAvailability("PPAP", controller.signal).then(setAvailability).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  if (availability.state !== "open") return plans;
+  const { feeNgn, paymentPlans } = availability;
+  const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+  const planFor = (n: number) => paymentPlans.find((p) => p.numberOfInstallments === n);
+  const totalOf = (n: number) => planFor(n)?.installments.reduce((sum, i) => sum + i.amountNgn, 0);
+  // The pay-in-full plan's price is what checkout charges; program.fee is only a fallback.
+  const fullAmount = planFor(1)?.installments[0]?.amountNgn ?? feeNgn;
+  // Savings are measured against the dearest schedule (the plain tuition value).
+  const listTotal = Math.max(totalOf(2) ?? 0, totalOf(3) ?? 0);
+
+  return plans.map((plan) => {
+    if (plan.id === "tier-03") {
+      if (!fullAmount) return plan;
+      const saving = listTotal - fullAmount;
+      return { ...plan, amount: fullAmount, note: saving > 0 ? `Enjoy ${naira(saving)} savings with one upfront payment.` : "Pay once and get full access from day one." };
+    }
+    const count = plan.id === "tier-02" ? 2 : 3;
+    const backend = planFor(count);
+    if (!backend || backend.installments.length === 0) return plan;
+    const saving = listTotal - (totalOf(count) ?? 0);
+    return {
+      ...plan,
+      amount: backend.installments[0].amountNgn,
+      note: saving > 0 ? `Enjoy ${naira(saving)} savings with ${count === 2 ? "two flexible" : `${count}`} payments.` : plan.note,
+    };
+  });
+}
+
 const PricingSection = () => {
-  const { currency, setCurrency, formatLive, getLiveAmount, loading, error, isLive } = useLiveRates(255000);
+  const livePlans = useLivePlans();
+  const fullFee = livePlans.find((p) => p.id === "tier-03")?.amount ?? 255000;
+  const { currency, setCurrency, formatLive, getLiveAmount, loading, error, isLive } = useLiveRates(fullFee);
 
   return (
     <section data-ppap-section="PricingSection" id="pricing" className={styles.section} aria-labelledby="ppap-pricing-title">
@@ -189,7 +228,7 @@ const PricingSection = () => {
           <h2 id="ppap-pricing-title" className={bricolage.className}>Choose the Payment Plan<br />That Works for You.</h2>
         </header>
         <div className={styles.table}>
-          {plans.map(plan => (
+          {livePlans.map(plan => (
             <article key={plan.id} className={`${styles.plan} ${plan.featured ? styles.featured : ""}`} aria-label={plan.tier}>
               {plan.featured && <span className={styles.bestValue}>Best Value</span>}
               <h3 className={styles.tier}>{plan.tier}</h3>

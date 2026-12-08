@@ -11,7 +11,6 @@ import {
   Info,
   Headphones,
   Mail,
-  Tag,
   AlertCircle,
   Loader2,
   PartyPopper,
@@ -27,6 +26,7 @@ import {
   type LiveRates,
 } from "@/lib/pricing";
 import { getProgramInfo } from "@/lib/programs";
+import { formatMoney } from "@/lib/event";
 import {
   registerApplication,
   getApplicationById,
@@ -40,20 +40,6 @@ const inputClass =
   "w-full px-4 py-3 rounded-xl border border-[#EADCF7] bg-[#FCF8FF] text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#6024D0]/40 focus:border-[#6024D0] transition";
 
 const labelClass = "block text-sm font-medium text-gray-700 mb-2";
-
-/** Read-only contact field — used when the application has already been submitted. */
-function ReadOnlyField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
-        {label}
-      </p>
-      <p className="px-4 py-3 rounded-xl border border-[#EADCF7] bg-[#F6EDFF]/40 text-sm font-medium text-[#15010D] select-all">
-        {value || "—"}
-      </p>
-    </div>
-  );
-}
 
 /**
  * Shared checkout for every program — which program is driven entirely by
@@ -282,276 +268,96 @@ export default function CheckoutClient() {
     }
   };
 
-  const totalDue = formatLive(program.feeNgn);
-  const savingsNgn =
-    program.originalFeeNgn != null ? program.originalFeeNgn - program.feeNgn : null;
+  // What is actually charged now: the backend's payment amount when it has one (first installment,
+  // scholarship fee, discounts…), otherwise the program fee.
+  const linkAmount =
+    paymentDetails?.link?.amount != null && paymentDetails.link.currency
+      ? formatMoney(paymentDetails.link.amount, paymentDetails.link.currency)
+      : null;
+  const totalDue = linkAmount ?? formatLive(program.feeNgn);
+  const priceLoading = ratesLoading && currency.code !== "NGN" && !linkAmount;
+  const [agreed, setAgreed] = useState(false);
+  const locked = Boolean(applicationIdParam);
+
+  const contactHeading = (
+    <h2 className="text-xl font-bold text-[#15010D] mb-6">Contact Information</h2>
+  );
 
   return (
-    <div className="min-h-screen w-full bg-[#FCF1FF] py-12 px-4 sm:px-6 lg:px-10 font-montserrat">
-      {/* Heading */}
-      <div className="text-center mb-12">
-        <h1 className="text-3xl md:text-4xl font-extrabold text-[#15010D] mb-4">
-          Complete Your Application
+    <div className="min-h-screen w-full bg-[#F1EDFA] pt-32 pb-16 px-4 sm:px-6 lg:px-20 font-montserrat">
+      <div className="text-center mb-14">
+        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-[#15010D] mb-3">
+          Complete Your Enrollment
         </h1>
         <p className="text-gray-500 max-w-xl mx-auto text-sm md:text-base">
-          Secure your spot in the next ProductPointers cohort by completing your
-          payment below.
+          Secure your spot in the next ProductPointers cohort by completing your payment below.
         </p>
       </div>
 
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_1fr] gap-8 items-start">
-        {/* ----------------------------- Right: Form ---------------------------- */}
-        <form
-          onSubmit={handleSubmit}
-          className="order-2 bg-white rounded-[28px] shadow-sm p-6 sm:p-10"
-        >
-          {/* Contact Information */}
-          <h2 className="text-xl font-bold text-[#15010D]">
-            Contact Information
-          </h2>
-          <div className="h-px bg-gray-100 my-6" />
+      <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.84fr)] gap-6 lg:gap-12 items-start">
+        {/* ------------------------- Left: Application summary ------------------------- */}
+        <aside className="bg-white rounded-2xl p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-[#15010D] mb-6">Application Summary</h2>
 
-          {loadingApplication && (
-            <div className="flex items-center gap-2 bg-[#F6EDFF] text-[#6024D0] rounded-xl px-4 py-3 text-sm mb-6">
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              <span>Loading your application details…</span>
+          <div className="flex items-center gap-4 rounded-xl bg-[#F1ECFA] p-4">
+            <div className="w-10 h-10 rounded-lg bg-[#5818D0] flex items-center justify-center shrink-0">
+              <Layers className="w-5 h-5 text-white" />
             </div>
-          )}
-
-          {loadError && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-4 py-3 text-sm mb-6">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{loadError}</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold text-[#15010D] text-sm leading-snug">{program.title}</h3>
+              <p className="text-xs text-gray-500 mt-1">{program.description}</p>
             </div>
-          )}
-
-          <div className="space-y-6">
-            {/* When an application already exists the fields are locked —
-                the user submitted these details in the apply flow; they
-                should not be changed here. */}
-            {applicationIdParam ? (
-              <>
-                <ReadOnlyField label="Full Name" value={fullname} />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <ReadOnlyField label="Email address" value={email} />
-                  <ReadOnlyField label="Phone number" value={phone} />
-                </div>
-                <p className="flex items-center gap-1.5 text-xs text-[#6024D0] bg-[#F3E8FF] rounded-xl px-4 py-2.5">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  Your details are locked from your submitted application.
-                </p>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className={labelClass}>
-                    Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    disabled={loadingApplication}
-                    value={fullname}
-                    onChange={(e) => setFullname(e.target.value)}
-                    placeholder="Enter your full name"
-                    className={`${inputClass} disabled:opacity-60`}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className={labelClass}>
-                      Email address <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      disabled={loadingApplication}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="your.email@example.com"
-                      className={`${inputClass} disabled:opacity-60`}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>
-                      Phone number (WhatsApp preferred) <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      disabled={loadingApplication}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+234 XXX XXX XXXX"
-                      className={`${inputClass} disabled:opacity-60`}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
+            <span className="self-start sm:self-center shrink-0 bg-white text-[#5818D0] text-[11px] font-semibold px-3 py-1 rounded-full">
+              {program.durationLabel}
+            </span>
           </div>
 
-          {/* Payment */}
-          <h2 className="text-xl font-bold text-[#15010D] mt-10">
-            Payment
-          </h2>
-          <div className="h-px bg-gray-100 my-6" />
-
-          {isPaid ? (
-            <div className="flex items-center gap-2.5 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl px-5 py-4 text-[#10B981] font-semibold text-sm">
-              <PartyPopper className="w-5 h-5 shrink-0" />
-              We&apos;ve received your payment — you&apos;re all set!
-            </div>
-          ) : (
-            <>
-              <PaymentDetailsCard
-                details={paymentDetails}
-                loading={loading}
-                amountLabel={totalDue}
-                currencyCode={currency.code}
-                idleMessage={
-                  <>
-                    Fill in your details above and click{" "}
-                    <span className="font-semibold text-[#15010D]">Complete Payment</span>{" "}
-                    to see your payment details.
-                  </>
-                }
-              />
-
-              {paymentDetails && (
-                <p className="flex items-center justify-center gap-1.5 text-xs text-gray-400 mt-4">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  We&apos;ll update this page automatically once your payment is confirmed.
-                </p>
-              )}
-
-              {error && (
-                <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-5 py-4 text-sm mt-6">
-                  <AlertCircle className="w-5 h-5 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* Submit — hidden once details are already loaded (e.g. via ?id=) */}
-              {!paymentDetails && (
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-[#6024D0] hover:bg-[#4d1ba8] text-white py-4 rounded-xl font-semibold text-base mt-10 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {loading ? (
-                    <>
-                      Processing <Loader2 className="w-5 h-5 animate-spin" />
-                    </>
-                  ) : (
-                    <>
-                      Complete Payment <ArrowRight className="w-5 h-5" />
-                    </>
-                  )}
-                </button>
-              )}
-            </>
-          )}
-
-          <p className="flex items-center justify-center gap-1.5 text-xs text-[#10B981] mt-4">
-            <ShieldCheck className="w-4 h-4" />
-            Payments are secure and encrypted
-          </p>
-
-          {/* Footnote */}
-          <div className="mt-10 flex items-start gap-3 bg-[#F6EDFF] rounded-2xl px-5 py-4 max-w-md mx-auto">
-            <Info className="w-5 h-5 text-[#6024D0] shrink-0 mt-0.5" />
-            <p className="text-xs text-gray-600 leading-relaxed">
-              After successful payment, you&apos;ll receive onboarding
-              instructions and next-step details via email
-            </p>
-          </div>
-        </form>
-
-        {/* -------------------------- Left: Summary -------------------------- */}
-        <aside className="order-1 bg-white rounded-[28px] shadow-sm p-6 sm:p-8">
-          <h2 className="text-xl font-bold text-[#15010D]">
-            Application Summary
-          </h2>
-          <div className="h-px bg-gray-100 my-6" />
-
-          {/* Program */}
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#F3E8FF] flex items-center justify-center shrink-0">
-              <Layers className="w-6 h-6 text-[#6024D0]" />
-            </div>
-            <div>
-              <h3 className="font-bold text-[#15010D] leading-snug">
-                {program.title}
-              </h3>
-              <p className="text-xs text-gray-400 mt-1">{program.description}</p>
-              <span className="inline-block mt-2 bg-[#F3E8FF] text-[#6024D0] text-[11px] font-semibold px-3 py-1 rounded-full">
-                {program.durationLabel}
-              </span>
-            </div>
-          </div>
-
-          <div className="h-px bg-gray-100 my-6" />
-
-          {/* Features */}
-          <ul className="space-y-4">
+          <ul className="mt-6 space-y-3">
             {program.features.map((feature) => (
               <li key={feature} className="flex items-center gap-3">
-                <span className="w-5 h-5 rounded-full bg-[#ECFDF3] flex items-center justify-center shrink-0">
-                  <Check className="w-3 h-3 text-[#10B981]" strokeWidth={3} />
+                <span className="w-4 h-4 rounded-full bg-[#E6F7EE] flex items-center justify-center shrink-0">
+                  <Check className="w-2.5 h-2.5 text-[#10B981]" strokeWidth={3} />
                 </span>
-                <span className="text-sm text-gray-600">{feature}</span>
+                <span className="text-xs text-gray-700">{feature}</span>
               </li>
             ))}
           </ul>
 
-          <div className="h-px bg-gray-100 my-6" />
+          <div className="h-px bg-gray-300 my-6" />
 
-          {/* Fee */}
-          <div>
-            <div className="flex items-center justify-between gap-3 mb-3">
+          {/* Fee rows */}
+          <div className="px-4 space-y-5">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <p className="text-sm text-gray-500">Program Fee</p>
-                {/* Live rate indicator */}
+                <p className="text-sm text-gray-700">Program Fee</p>
                 {ratesLoading && (
                   <span className="inline-flex items-center gap-1 text-[10px] text-[#6024D0] font-medium bg-[#F3E8FF] px-2 py-0.5 rounded-full animate-pulse">
-                    <RefreshCw className="w-2.5 h-2.5 animate-spin" />
-                    Fetching live rates…
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin" /> Fetching live rates…
                   </span>
                 )}
                 {!ratesLoading && isUsingLiveRate && (
                   <span className="inline-flex items-center gap-1 text-[10px] text-[#10B981] font-semibold bg-[#ECFDF3] px-2 py-0.5 rounded-full">
-                    <Zap className="w-2.5 h-2.5" />
-                    Live rate
+                    <Zap className="w-2.5 h-2.5" /> Live rate
                   </span>
                 )}
                 {!ratesLoading && ratesError && currency.code !== "NGN" && (
-                  <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full">
-                    Est. rate
-                  </span>
+                  <span className="text-[10px] text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full">Est. rate</span>
                 )}
               </div>
 
-              {/* Currency selector */}
               <div className="relative" ref={currencyDropdownRef}>
                 <button
                   type="button"
                   onClick={() => setCurrencyMenuOpen((prev) => !prev)}
-                  className="flex items-center gap-1.5 border border-gray-200 rounded-full pl-2 pr-2.5 py-1 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 border border-gray-900 rounded-full pl-1.5 pr-2 py-0.5 text-[11px] font-semibold text-gray-900 hover:bg-gray-50 cursor-pointer transition-colors"
                 >
                   <Flag country={currency.country} />
                   {currency.code}
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-gray-500 transition-transform ${
-                      currencyMenuOpen ? "rotate-180" : ""
-                    }`}
-                  />
+                  <ChevronDown className={`w-3 h-3 transition-transform ${currencyMenuOpen ? "rotate-180" : ""}`} />
                 </button>
 
                 {currencyMenuOpen && (
                   <div className="absolute z-20 mt-2 right-0 bg-white border border-gray-200 rounded-2xl shadow-xl w-52 py-2 max-h-72 overflow-auto">
-                    {/* Header */}
                     <div className="px-4 pb-2 border-b border-gray-100 mb-1">
                       <p className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Select Currency</p>
                     </div>
@@ -563,27 +369,19 @@ export default function CheckoutClient() {
                           type="button"
                           onClick={() => handleCurrencyChange(c)}
                           className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-xs transition-colors cursor-pointer ${
-                            c.code === currency.code
-                              ? "bg-[#F3E8FF] text-[#6024D0] font-semibold"
-                              : "text-gray-700 hover:bg-purple-50"
+                            c.code === currency.code ? "bg-[#F3E8FF] text-[#6024D0] font-semibold" : "text-gray-700 hover:bg-purple-50"
                           }`}
                         >
                           <Flag country={c.country} />
                           <div className="flex flex-col items-start flex-1 min-w-0">
                             <span className="font-semibold">{c.code}</span>
                             {liveAmt ? (
-                              <span className={`text-[10px] truncate ${
-                                c.code === currency.code ? "text-[#6024D0]/70" : "text-gray-400"
-                              }`}>
-                                {liveAmt}
-                              </span>
+                              <span className={`text-[10px] truncate ${c.code === currency.code ? "text-[#6024D0]/70" : "text-gray-400"}`}>{liveAmt}</span>
                             ) : ratesLoading ? (
                               <span className="text-[10px] text-gray-300">Loading…</span>
                             ) : null}
                           </div>
-                          {c.code === currency.code && (
-                            <Check className="w-3.5 h-3.5 text-[#6024D0] shrink-0" />
-                          )}
+                          {c.code === currency.code && <Check className="w-3.5 h-3.5 text-[#6024D0] shrink-0" />}
                         </button>
                       );
                     })}
@@ -591,78 +389,214 @@ export default function CheckoutClient() {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-3 mt-1">
-              {/* Price with shimmer while loading */}
-              {ratesLoading && currency.code !== "NGN" ? (
-                <span className="inline-block h-8 w-28 rounded-lg bg-gray-200 animate-pulse" />
+
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-gray-700">Price</span>
+              {priceLoading ? (
+                <span className="inline-block h-6 w-24 rounded-lg bg-gray-200 animate-pulse" />
               ) : (
-                <span
-                  key={`price-${priceKey}-${currency.code}`}
-                  className="text-2xl font-extrabold text-[#15010D] transition-all"
-                  style={{ animation: "fadeInUp 0.3s ease" }}
-                >
+                <span key={`price-${priceKey}-${currency.code}`} className="text-lg font-bold text-[#15010D]" style={{ animation: "fadeInUp 0.3s ease" }}>
                   {totalDue}
                 </span>
               )}
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-gray-700">Tax</span>
+              <span className="text-lg font-bold text-[#15010D]">{formatLive(0)}</span>
+            </div>
           </div>
 
-          <div className="h-px bg-gray-100 my-6" />
+          <div className="h-px bg-gray-300 my-6" />
 
-          {/* Total */}
           <div className="flex items-end justify-between">
             <div>
-              <p className="text-base font-semibold text-[#15010D]">Total Due</p>
+              <p className="text-xl font-bold text-[#15010D]">Total Due</p>
               {isUsingLiveRate && !ratesLoading && (
-                <p className="text-[10px] text-gray-400 mt-0.5">
-                  Converted at live market rate
-                </p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Converted at live market rate</p>
               )}
             </div>
-            {ratesLoading && currency.code !== "NGN" ? (
+            {priceLoading ? (
               <span className="inline-block h-8 w-28 rounded-lg bg-gray-200 animate-pulse" />
             ) : (
-              <span
-                key={`total-${priceKey}-${currency.code}`}
-                className="text-2xl font-extrabold text-[#15010D]"
-                style={{ animation: "fadeInUp 0.3s ease" }}
-              >
+              <span key={`total-${priceKey}-${currency.code}`} className="text-3xl font-extrabold text-[#5818D0]" style={{ animation: "fadeInUp 0.3s ease" }}>
                 {totalDue}
               </span>
             )}
           </div>
 
-          {/* Help */}
-          <div className="mt-8 flex items-start gap-3 bg-[#F6EDFF] rounded-2xl p-4">
-            <div className="w-9 h-9 rounded-full bg-[#E9D5FF] flex items-center justify-center shrink-0">
-              <Headphones className="w-4 h-4 text-[#6024D0]" />
+          <label className="mt-6 flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 h-6 w-6 shrink-0 rounded-full border border-gray-300 accent-[#5818D0] cursor-pointer"
+            />
+            <span>
+              <span className="block text-sm text-gray-800">
+                I have read and agree to the{" "}
+                <a href="/general-program-policy" target="_blank" rel="noopener noreferrer" className="text-[#5818D0] underline">
+                  General Program Policy.
+                </a>
+              </span>
+              <span className="block mt-2 text-xs text-gray-500">The policy covers refunds, scholarships and deferment.</span>
+            </span>
+          </label>
+
+          <div className="mt-8 flex items-start gap-4 bg-[#F1ECFA] rounded-xl p-4">
+            <div className="w-10 h-10 rounded-full bg-[#E4D8F7] flex items-center justify-center shrink-0">
+              <Headphones className="w-5 h-5 text-[#5818D0]" />
             </div>
             <div>
               <p className="text-sm font-bold text-[#15010D]">Need Help?</p>
-              <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                Our team is available to help you with any enrollment or payment
-                questions.
+              <p className="text-sm text-gray-600 mt-0.5 leading-snug">
+                Our team is available to help you with any enrollment or payment questions.
               </p>
-              <div className="flex items-center gap-4 mt-3 text-xs font-semibold">
-                <a
-                  href="mailto:support@productpointers.com"
-                  className="flex items-center gap-1.5 text-[#6024D0] hover:underline"
-                >
-                  <Mail className="w-3.5 h-3.5" /> Email Support
+              <div className="flex items-center gap-4 mt-3 text-sm font-semibold">
+                <a href="mailto:support@productpointers.com" className="flex items-center gap-1.5 text-[#5818D0] hover:underline">
+                  <Mail className="w-4 h-4" /> Email Support
                 </a>
                 <span className="text-gray-300">|</span>
-                <a
-                  href="https://wa.me/+2348102567773"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 text-[#10B981] hover:underline"
-                >
-                  <WhatsappIcon /> Whatsapp
+                <a href="https://wa.me/+2348102567773" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-[#10B981] hover:underline">
+                  <WhatsappIcon /> WhatsApp
                 </a>
               </div>
             </div>
           </div>
         </aside>
+
+        {/* ------------------------- Right: Contact + payment ------------------------- */}
+        <div className="space-y-6">
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 sm:p-8">
+            {contactHeading}
+
+            {loadingApplication && (
+              <div className="flex items-center gap-2 bg-[#F1ECFA] text-[#5818D0] rounded-xl px-4 py-3 text-sm mb-6">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                <span>Loading your application details…</span>
+              </div>
+            )}
+            {loadError && (
+              <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-4 py-3 text-sm mb-6">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{loadError}</span>
+              </div>
+            )}
+
+            <div className="space-y-5">
+              <div>
+                <label className={labelClass}>Full Name {!locked && <span className="text-red-500">*</span>}</label>
+                <input
+                  type="text"
+                  required={!locked}
+                  readOnly={locked}
+                  disabled={loadingApplication}
+                  value={fullname}
+                  onChange={(e) => setFullname(e.target.value)}
+                  placeholder="Enter your full name"
+                  className={`${inputClass} disabled:opacity-60 read-only:bg-gray-50 read-only:cursor-default`}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Email Address <span className="text-red-500">*</span></label>
+                <input
+                  type="email"
+                  required={!locked}
+                  readOnly={locked}
+                  disabled={loadingApplication}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="your.email@example.com"
+                  className={`${inputClass} disabled:opacity-60 read-only:bg-gray-50 read-only:cursor-default`}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>WhatsApp Phone Number <span className="text-red-500">*</span></label>
+                <input
+                  type="tel"
+                  required={!locked}
+                  readOnly={locked}
+                  disabled={loadingApplication}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+234 801 234 5678"
+                  className={`${inputClass} disabled:opacity-60 read-only:bg-gray-50 read-only:cursor-default`}
+                />
+              </div>
+              {locked && (
+                <p className="flex items-center gap-2 text-xs text-[#5818D0] bg-[#EFE8FA] rounded-xl px-4 py-3">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  Your details are locked from your submitted application.
+                </p>
+              )}
+            </div>
+
+            {/* Direct enrolment (no existing application): register, then show payment. */}
+            {!locked && !paymentDetails && (
+              <>
+                {error && (
+                  <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-5 py-4 text-sm mt-6">
+                    <AlertCircle className="w-5 h-5 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-[#5818D0] hover:bg-[#4d1ba8] text-white py-4 rounded-xl font-semibold text-base mt-8 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {loading ? (<>Processing <Loader2 className="w-5 h-5 animate-spin" /></>) : (<>Continue to Payment <ArrowRight className="w-5 h-5" /></>)}
+                </button>
+              </>
+            )}
+          </form>
+
+          {/* Payment */}
+          <div className="bg-white rounded-2xl overflow-hidden">
+            {isPaid ? (
+              <div className="m-6 flex items-center gap-2.5 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl px-5 py-4 text-[#10B981] font-semibold text-sm">
+                <PartyPopper className="w-5 h-5 shrink-0" />
+                We&apos;ve received your payment — you&apos;re all set!
+              </div>
+            ) : (
+              <>
+                {locked && error && (
+                  <div className="m-6 flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-5 py-4 text-sm">
+                    <AlertCircle className="w-5 h-5 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                <PaymentDetailsCard
+                  details={paymentDetails}
+                  loading={loading}
+                  amountLabel={totalDue}
+                  currencyCode={currency.code}
+                  proceedDisabled={!agreed}
+                  proceedDisabledHint="Please accept the General Program Policy to continue."
+                  idleMessage={
+                    <>
+                      Fill in your details and click{" "}
+                      <span className="font-semibold text-[#15010D]">Continue to Payment</span>{" "}
+                      to see your payment details.
+                    </>
+                  }
+                />
+                {paymentDetails && (
+                  <div className="px-5 pb-6 text-center">
+                    <p className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-xs text-gray-600">
+                      We&apos;ll update this page automatically once your payment is confirmed.
+                    </p>
+                    <div className="mt-6 mx-auto flex max-w-md items-start gap-3 rounded-xl bg-[#F1ECFA] px-5 py-4 text-left">
+                      <Info className="w-4 h-4 text-[#5818D0] shrink-0 mt-0.5" />
+                      <p className="text-xs text-[#5818D0] leading-relaxed">
+                        After successful payment, you&apos;ll receive onboarding instructions and next-step details via email
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

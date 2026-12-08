@@ -10,6 +10,7 @@ import {
   CreditCard,
   ShieldCheck,
   Loader2,
+  Lock,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -175,6 +176,20 @@ export interface PaymentDetailsCardProps {
   idleMessage: React.ReactNode;
   /** Selected currency code, e.g. "NGN". Bank transfer is Nigeria-only, regardless of what the API returns. */
   currencyCode: string;
+  /** Disables "Proceed to Secure Checkout" (e.g. until the policy is accepted). */
+  proceedDisabled?: boolean;
+  /** Shown under the button while it is disabled. */
+  proceedDisabledHint?: string;
+}
+
+/** Name of the hosted checkout provider, read from the payment link's host. */
+function providerName(link: string): string | null {
+  try {
+    const host = new URL(link).hostname;
+    if (host.includes("paystack")) return "Paystack";
+    if (host.includes("flutterwave")) return "Flutterwave";
+  } catch { /* ignore */ }
+  return null;
 }
 
 export function PaymentDetailsCard({
@@ -183,6 +198,8 @@ export function PaymentDetailsCard({
   amountLabel,
   idleMessage,
   currencyCode,
+  proceedDisabled = false,
+  proceedDisabledHint,
 }: PaymentDetailsCardProps) {
   const hasTransfer = !!details?.transfer && currencyCode.toUpperCase() === "NGN";
   const hasCard = !!details?.link?.paymentLink;
@@ -273,36 +290,40 @@ export function PaymentDetailsCard({
       )}
 
       {tab === "card" && hasCard && details.link && (
-        <div className="rounded-2xl border border-[#EADCFB] overflow-hidden">
-          <div className="bg-gradient-to-r from-[#6024D0] to-[#8B5CF6] px-6 py-5 text-white flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-wide text-white/70 mb-1">
-                Amount to Pay
-              </p>
-              <p className="text-2xl font-extrabold">{amountLabel}</p>
+        <div className="rounded-2xl overflow-hidden bg-white">
+          <div className="bg-gradient-to-r from-[#6024D0] to-[#B58CFF] px-6 py-5 text-white">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-white/80 mb-1">Amount to Pay</p>
+                <p className="text-3xl font-extrabold">{amountLabel}</p>
+              </div>
+              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-semibold">{currencyCode.toUpperCase()}</span>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <CreditCard className="w-6 h-6" />
-            </div>
+            <div className="mt-4 h-px bg-white/25" />
           </div>
 
-          <div className="bg-white px-6 py-6 text-center">
-            <p className="text-sm text-gray-500 mb-5 leading-relaxed">
-              Enter your card details on the secure Paystack checkout to
-              complete payment — without leaving this page.
+          <div className="px-5 pt-10 pb-6 text-center">
+            <p className="text-sm text-gray-500 mb-8 leading-relaxed">
+              Enter your card details on the secure {providerName(details.link.paymentLink) ?? "payment"} checkout to
+              complete payment without leaving this page.
             </p>
             <button
               type="button"
+              disabled={proceedDisabled}
               onClick={() => setCheckoutOpen(true)}
-              className="w-full flex items-center justify-center gap-2 bg-[#6024D0] hover:bg-[#4d1ba8] text-white font-semibold text-sm py-4 rounded-xl transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 bg-[#5818D0] hover:bg-[#4d1ba8] text-white font-semibold text-base py-4 rounded-xl shadow-[0_6px_16px_rgba(88,24,208,0.3)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
             >
-              Proceed to Secure Checkout <ExternalLink className="w-4 h-4" />
+              <Lock className="w-4 h-4" /> Proceed to Secure Checkout
             </button>
-          </div>
-
-          <div className="flex items-center justify-center gap-2 bg-[#F6EDFF] px-6 py-3 text-[#6024D0]">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <p className="text-xs">Secured by Paystack</p>
+            {proceedDisabled && proceedDisabledHint && (
+              <p className="mt-3 text-xs text-gray-500" role="status">{proceedDisabledHint}</p>
+            )}
+            <div className="mt-5 flex items-center justify-center gap-6 text-xs font-medium">
+              {providerName(details.link.paymentLink) && (
+                <span className="inline-flex items-center gap-1.5 text-[#5818D0]"><ShieldCheck className="w-3.5 h-3.5" /> Secured by {providerName(details.link.paymentLink)}</span>
+              )}
+              <span className="inline-flex items-center gap-1.5 text-[#10B981]"><Check className="w-3.5 h-3.5" /> Secure &amp; Encrypted</span>
+            </div>
           </div>
         </div>
       )}

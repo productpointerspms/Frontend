@@ -7,10 +7,12 @@ import { isUserSafe, NETWORK_COPY } from "./userMessage";
 //   POST /event/{slug}/discount-codes/validate — preview a discount code against the tier on sale
 //   POST /event/{slug}/checkout             — start checkout for ONE ticket, get the payment link
 //   GET  /event/tickets/{reference}/status  — is the ticket's payment confirmed?
+//   POST /event/{slug}/rsvp                 — free attendance confirmation (events with freeRsvpEnabled)
 
 export const NOVEMBER_EVENT_SLUG = "november-to-remember";
+export const NETWORK_CHILL_EVENT_SLUG = "network-and-chill";
 
-export type TierStatus = "ON_SALE" | "SOLD_OUT" | "NOT_STARTED" | "UPCOMING" | "ENDED" | (string & {});
+export type TierStatus = "ON_SALE" | "SOLD_OUT" | "SALES_ENDED" | "NOT_STARTED" | "LOCKED" | "UPCOMING" | "ENDED" | (string & {});
 export type TicketStatus = "PENDING" | "PAID" | (string & {});
 
 export interface EventTier {
@@ -37,7 +39,7 @@ export interface EventDetails {
   id: string;
   title: string;
   slug: string;
-  subtitle: string;
+  subtitle: string | null;
   description: string;
   venue: string;
   startsAt: string;
@@ -46,6 +48,10 @@ export interface EventDetails {
   currency: string;
   agenda: EventAgendaItem[];
   maxTicketsPerCheckout: number;
+  /** True when every tier is buyable at once (Network & Chill) — use `tiers`, not `activeTier`. */
+  sellsTiersTogether?: boolean;
+  /** True when the event has a free RSVP for alumni and community members. */
+  freeRsvpEnabled?: boolean;
   /** Null when nothing is on sale — disable checkout and show tier statuses. */
   activeTier: EventTier | null;
   tiers: EventTier[];
@@ -73,6 +79,32 @@ export interface CheckoutPayload {
   expectations?: string;
   /** Optional; the backend locks the discounted price on the ticket. Omit when no code is applied. */
   discountCode?: string;
+}
+
+/** Network & Chill: tiers are sold side by side, so the buyer's package is explicit and the name is one field. */
+export interface TierCheckoutPayload {
+  tierId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  specialRequests?: string;
+  discountCode?: string;
+}
+
+export interface RsvpPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  /** Track / programme / role in the community, e.g. "Cohort 4 Alumnus / Mentor". */
+  membership: string;
+}
+
+export interface RsvpResult {
+  status: "CONFIRMED" | (string & {});
+  /** True when this email had already RSVP'd; show the same confirmation. */
+  alreadyConfirmed: boolean;
+  eventTitle: string;
+  eventSlug: string;
 }
 
 export type DiscountType = "PERCENT" | "FIXED" | (string & {});
@@ -116,6 +148,16 @@ export interface TicketStatusResult {
 }
 
 /** A 422's `data` lists class-validator errors; show their first message per field instead of "Request could not be processed!". */
+function validationFields(data: unknown): Record<string, string> | undefined {
+  if (!Array.isArray(data)) return undefined;
+  const fields: Record<string, string> = {};
+  for (const error of data as { property?: string; constraints?: Record<string, string> }[]) {
+    const message = Object.values(error?.constraints ?? {})[0];
+    if (error?.property && typeof message === "string" && isUserSafe(message)) fields[error.property] = message;
+  }
+  return Object.keys(fields).length ? fields : undefined;
+}
+
 function validationMessages(data: unknown): string[] | undefined {
   if (!Array.isArray(data)) return undefined;
   const messages = data
@@ -126,7 +168,13 @@ function validationMessages(data: unknown): string[] | undefined {
 
 /** Error with copy that is always safe to put in front of a user. */
 export class EventApiError extends Error {
-  constructor(message: string, readonly status: number, readonly kind: "api" | "network" | "timeout" | "unavailable" | "server") {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly kind: "api" | "network" | "timeout" | "unavailable" | "server",
+    /** For a 422: first message per form field (`property` from the API), so forms can mark the right input. */
+    readonly fieldErrors?: Record<string, string>
+  ) {
     super(message);
     this.name = "EventApiError";
   }
@@ -160,7 +208,7 @@ export async function unwrapEnvelope<T>(res: Response, copy: string | ErrorCopy)
 
   // 4xx: trust field-level validation errors and the documented envelope's message, nothing else.
   const validation = validationMessages(body?.data);
-  if (validation) throw new EventApiError(validation.filter(isUserSafe).join(" ") || fallback, res.status, "api");
+  if (validation) throw new EventApiError(validation.filter(isUserSafe).join(" ") || fallback, res.status, "api", validationFields(body?.data));
   const messages = (Array.isArray(body?.message) ? body.message : [body?.message]).filter(isUserSafe);
   throw new EventApiError(messages.length ? messages.join(" ") : fallback, res.status, "api");
 }
@@ -205,7 +253,7 @@ export async function getEvent(slug: string): Promise<EventDetails> {
 
 export async function startEventCheckout(
   slug: string,
-  payload: CheckoutPayload
+  payload: CheckoutPayload | TierCheckoutPayload
 ): Promise<CheckoutResult> {
   const res = await request(`/api/events/${encodeURIComponent(slug)}/checkout`, {
     method: "POST",
@@ -223,18 +271,32 @@ export async function startEventCheckout(
 export async function validateDiscountCode(
   slug: string,
   code: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Required for events that sell several tiers at once; the discount can differ per tier. */
+  tierId?: string
 ): Promise<DiscountQuote> {
   const res = await request(`/api/events/${encodeURIComponent(slug)}/discount-codes/validate`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ code: code.trim() }),
+    body: JSON.stringify({ code: code.trim(), ...(tierId ? { tierId } : {}) }),
     cache: "no-store",
     signal,
   });
   return unwrapEnvelope<DiscountQuote>(res, {
     fallback: "We couldn't apply this code. Check it and try again.",
     unavailable: "Discount codes can't be applied right now. You can still continue at the full price.",
+  });
+}
+
+export async function submitRsvp(slug: string, payload: RsvpPayload): Promise<RsvpResult> {
+  const res = await request(`/api/events/${encodeURIComponent(slug)}/rsvp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return unwrapEnvelope<RsvpResult>(res, {
+    fallback: "We couldn't confirm your attendance. Please check your details and try again.",
+    unavailable: "This event doesn't have a free RSVP. Please get a ticket instead.",
   });
 }
 
@@ -279,6 +341,8 @@ const TIER_STATUS_LABEL: Record<string, string> = {
   NOT_STARTED: "Not yet active",
   UPCOMING: "Not yet active",
   ENDED: "Sales ended",
+  SALES_ENDED: "Sales closed",
+  LOCKED: "Coming soon",
 };
 
 /** Human label for a tier status; unknown codes like "SALES_PAUSED" become "Sales paused". */

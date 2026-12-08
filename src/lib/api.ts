@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_BASE || 'https://api.example.com',
+  baseURL: process.env.NEXT_PUBLIC_API_BASE || 'https://productpointers-api.up.railway.app',
   headers: {
     'Content-Type': 'application/json',
   },

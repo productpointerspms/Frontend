@@ -7,8 +7,9 @@
 // is rendered as-is. There is no static fallback data: if the API is down, the page
 // shows an error state instead of stale numbers.
 //
-// SCHOLARSHIP_CONTENT only holds copy the API does not return yet (program name,
-// regular tuition, requirements, instalment text). Remove it once the backend adds
+// Regular tuition comes from the API (program.fee). SCHOLARSHIP_CONTENT only holds copy
+// the API does not return yet (program name, requirements, instalment text, and a
+// fallback tuition). Remove it once the backend adds
 // those fields.
 
 import { API_BASE_URL } from "./application";
@@ -28,6 +29,8 @@ export interface ApiScholarship {
   applicationDeadline: string;
   isApplicationOpen: boolean;
   isActive: boolean;
+  /** Regular programme tuition (NGN) from the nested `program.fee`; 0 when missing. */
+  programFee: number;
 }
 
 /** Programs that run scholarships, in display order. */
@@ -92,6 +95,7 @@ function parseScholarship(s: Record<string, unknown>): ApiScholarship {
     applicationDeadline: String(s.applicationDeadline ?? ""),
     isApplicationOpen: Boolean(s.isApplicationOpen),
     isActive: s.isActive === undefined ? true : Boolean(s.isActive),
+    programFee: Number((s.program as Record<string, unknown> | null | undefined)?.fee ?? 0) || 0,
   };
 }
 
@@ -122,6 +126,7 @@ export function getProgramScholarships(programCode: string): Promise<ApiScholars
 
 /** A scholarship ready for display: backend fields + the copy the API lacks. */
 export interface ScholarshipListing {
+  id: string;
   code: string;
   name: string;
   /** Null when the backend doesn't link it to a known program (no apply link). */
@@ -147,13 +152,16 @@ const naira = (amount: number) => `₦${amount.toLocaleString("en-NG")}`;
 function toListing(api: ApiScholarship, programCode: ScholarshipProgramCode | null): ScholarshipListing {
   const content = SCHOLARSHIP_CONTENT[api.code];
   return {
+    id: api.id,
     code: api.code,
     name: api.name,
     programCode,
     programName: content?.programName ?? "",
     eligibility: api.eligibility,
     sponsorship: api.tuitionSponsorship,
-    tuition: content?.tuition ?? 0,
+    // Backend program.fee is the source of truth; the static value is only a fallback
+    // (ignored if the backend fee is missing or not above what the scholar pays).
+    tuition: api.programFee > api.scholarshipFee ? api.programFee : content?.tuition ?? 0,
     payable: api.scholarshipFee,
     installments: content?.installments,
     slots: api.slotsAvailable,

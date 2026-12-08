@@ -67,7 +67,7 @@ const Navbar = () => {
 
   // Routes whose hero is dark — the overlaying bar needs light text there,
   // until the bar turns white once the hero has scrolled away.
-  const DARK_HERO_ROUTES = ["/", "/ppfp", "/ppip", "/ppap", "/ppmp", "/ppcp", "/community", "/courses", "/scholarships"];
+  const DARK_HERO_ROUTES = ["/", "/ppfp", "/ppip", "/ppap", "/ppmp", "/ppcp", "/community", "/courses", "/scholarships", "/events/network-and-chill"];
   const onDarkHero = DARK_HERO_ROUTES.includes(pathname) && !pastHero;
 
   // The bar is fixed and transparent over the hero; once the hero's bottom edge

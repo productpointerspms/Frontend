@@ -9,7 +9,7 @@ import {
   type QuestionDef,
 } from "./programQuestions";
 
-export const API_BASE_URL = "https://api.productpointers.com";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://productpointers-api.up.railway.app";
 
 export interface ApplicationResponseItem {
   category: string;
@@ -18,17 +18,24 @@ export interface ApplicationResponseItem {
 }
 
 export interface RegisterApplicationPayload {
+  scholarshipId?: string;
+  /** PPIP: answer to "Have you completed foundational product management training?" */
+  ppipTrainingCompleted?: boolean;
   fullname: string;
   email: string;
   programCode: string;
   phoneNumber: string;
   responses: ApplicationResponseItem[];
-  /** True when the applicant chose to pay in the program's backend instalments. */
+  /** Backend payment plan the applicant chose (from GET /program/{code}/payment-plans). */
+  paymentPlanId?: string;
+  /** Legacy: only when the backend returned no payment plans; pays the program's single instalment schedule. */
   useInstallments?: boolean;
 }
 
 export interface RegisterApplicationResult {
   applicationId: string;
+  /** PPIP: "interview" means an interview link was emailed; "ineligible" means no foundational training. */
+  nextStep?: "interview" | "ineligible";
   [key: string]: unknown;
 }
 
