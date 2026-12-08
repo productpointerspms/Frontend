@@ -9,7 +9,7 @@ import {
   type QuestionDef,
 } from "./programQuestions";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://productpointers-api.up.railway.app";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://api.productpointers.com";
 
 export interface ApplicationResponseItem {
   category: string;
