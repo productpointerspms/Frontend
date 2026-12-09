@@ -3,6 +3,7 @@ import { isUserSafe, NETWORK_COPY } from "./userMessage";
 // Client for ProductPointers event ticketing. The browser talks to our own
 // /api/events/* route handlers, which attach the x-api-key server-side (see
 // eventApi.server.ts) so the key never ships in the client bundle.
+//   GET  /event                             — public event list (isActive flag; admin variant needs x-admin-key, never used here)
 //   GET  /event/{slug}                      — event, tiers and the tier on sale now
 //   POST /event/{slug}/discount-codes/validate — preview a discount code against the tier on sale
 //   POST /event/{slug}/checkout             — start checkout for ONE ticket, get the payment link
@@ -52,6 +53,8 @@ export interface EventDetails {
   sellsTiersTogether?: boolean;
   /** True when the event has a free RSVP for alumni and community members. */
   freeRsvpEnabled?: boolean;
+  /** Events switched off by the team come back with false; hide them from listings. */
+  isActive?: boolean;
   /** Null when nothing is on sale — disable checkout and show tier statuses. */
   activeTier: EventTier | null;
   tiers: EventTier[];
@@ -249,6 +252,12 @@ export async function getEvent(slug: string): Promise<EventDetails> {
     fallback: "We couldn't load ticket details right now. Please refresh the page.",
     unavailable: "Ticket details aren't available yet. Please check back soon.",
   });
+}
+
+/** All events, for listings. Callers should drop inactive and finished ones. */
+export async function getEvents(): Promise<EventDetails[]> {
+  const res = await request("/api/events", { headers: { Accept: "application/json" }, cache: "no-store" });
+  return unwrapEnvelope<EventDetails[]>(res, "We couldn't load events right now.");
 }
 
 export async function startEventCheckout(
