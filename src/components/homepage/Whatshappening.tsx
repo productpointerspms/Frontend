@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { NOVEMBER_EVENT_SLUG, formatEventRange, getEvent, type EventDetails } from "@/lib/event";
+import { NETWORK_CHILL_EVENT_SLUG, NOVEMBER_EVENT_SLUG, formatEventRange, getEvents, type EventDetails } from "@/lib/event";
 import type { UpcomingProgramItem } from "@/lib/programs";
 
 interface ProgramItem {
@@ -24,27 +24,55 @@ const coachingItem: ProgramItem = {
   href: "/ppcp/blessing-okomor",
 };
 
-// Fallback card, shown until (or if) the event API responds.
-const fallbackEvent: ProgramItem = {
-  title: "November to Remember",
-  date: "Nov 7–28, 2026 · 7:00 PM",
-  subtitle: "The Product Career Activation Series",
-  description:
-    "Four Saturdays. Real conversations about getting hired, getting noticed, and finding opportunities beyond your country.",
-  cta: "View Event",
-  href: "/events/november-to-remember",
-};
+interface EventItem extends ProgramItem {
+  slug: string;
+  startsAt: string;
+  endsAt: string;
+}
 
-function eventToItem(event: EventDetails): ProgramItem {
+// Cards shown until (or if) the event list fails to load.
+const fallbackEvents: EventItem[] = [
+  {
+    slug: NOVEMBER_EVENT_SLUG,
+    title: "November to Remember",
+    date: "Nov 7–28, 2026 · 7:00 PM",
+    subtitle: "The Product Career Activation Series",
+    description: "Four Saturdays. Real conversations about getting hired, getting noticed, and finding opportunities beyond your country.",
+    cta: "View Event",
+    href: "/events/november-to-remember",
+    startsAt: "2026-11-07T18:00:00+01:00",
+    endsAt: "2026-11-28T21:00:00+01:00",
+  },
+  {
+    slug: NETWORK_CHILL_EVENT_SLUG,
+    title: "Network & Chill",
+    date: "Dec 12, 2026 · 11:00 AM",
+    subtitle: "End-of-Year Get-Together",
+    description: "Make room for good conversations, meaningful connections, fresh perspectives, food, games and a whole lot of fun with the ProductPointers community.",
+    cta: "Get Ticket",
+    href: "/events/network-and-chill#tickets",
+    startsAt: "2026-12-12T11:00:00+01:00",
+    endsAt: "2026-12-12T18:00:00+01:00",
+  },
+];
+
+function eventToItem(event: EventDetails): EventItem {
+  // Events that sell every tier together (Network & Chill) have no single active tier, so check them all.
+  const onSale = Boolean(event.activeTier) || event.tiers.some((tier) => tier.status === "ON_SALE");
   return {
-    title: event.title || fallbackEvent.title,
+    slug: event.slug,
+    title: event.title,
     date: formatEventRange(event.startsAt, event.endsAt, event.timeZone),
-    subtitle: event.subtitle || fallbackEvent.subtitle,
-    description: event.description || fallbackEvent.description,
-    cta: event.activeTier ? "Get Ticket" : "View Event",
-    href: `/events/${event.slug}${event.activeTier ? "#tickets" : ""}`,
+    subtitle: event.subtitle || undefined,
+    description: event.description,
+    cta: onSale ? "Get Ticket" : "View Event",
+    href: `/events/${event.slug}${onSale ? "#tickets" : ""}`,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
   };
 }
+
+const isUpcoming = (event: EventItem) => Date.parse(event.endsAt) > Date.now();
 
 const tabs = [
   { id: "programs", label: "Upcoming Programs" },
@@ -56,18 +84,24 @@ type TabId = (typeof tabs)[number]["id"];
 /** `programs` comes from GET /program/programs (fetched on the server); null means the request failed. */
 export default function WhatsHappening({ programs }: { programs: UpcomingProgramItem[] | null }) {
   const [activeTab, setActiveTab] = useState<TabId>("programs");
-  const [eventItem, setEventItem] = useState<ProgramItem>(fallbackEvent);
+  const [eventItems, setEventItems] = useState<EventItem[]>(fallbackEvents);
 
   useEffect(() => {
     let cancelled = false;
-    getEvent(NOVEMBER_EVENT_SLUG)
-      .then((event) => { if (!cancelled) setEventItem(eventToItem(event)); })
-      .catch(() => { /* keep the fallback card */ });
+    // The backend owns the list: whatever it returns as active is shown. The built-in cards only cover a failed request.
+    getEvents()
+      .then((events) => { if (!cancelled) setEventItems(events.filter((event) => event.isActive !== false).map(eventToItem)); })
+      .catch(() => { /* keep the fallback cards */ });
     return () => { cancelled = true; };
   }, []);
 
   const programItems: ProgramItem[] = programs ? [...programs, coachingItem] : [];
-  const activeData = activeTab === "programs" ? programItems : [eventItem];
+  // Upcoming events first (soonest first), then finished ones, so past events stay visible without leading the list.
+  const upcomingEvents = [...eventItems].sort((a, b) => {
+    const [aDone, bDone] = [!isUpcoming(a), !isUpcoming(b)];
+    return aDone !== bDone ? Number(aDone) - Number(bDone) : Date.parse(a.startsAt) - Date.parse(b.startsAt);
+  });
+  const activeData: ProgramItem[] = activeTab === "programs" ? programItems : upcomingEvents;
 
   return (
     <section data-home-section="Upcoming"
@@ -120,9 +154,14 @@ export default function WhatsHappening({ programs }: { programs: UpcomingProgram
               We couldn&apos;t load upcoming programs right now. Please refresh the page or try again shortly.
             </p>
           )}
+          {activeTab === "events" && upcomingEvents.length === 0 && (
+            <p role="status" className="px-6 py-8 text-center md:text-sm text-[12px] text-[#5A5470]">
+              No events right now. Check back soon.
+            </p>
+          )}
           {activeData.map((item) => (
             <div
-              key={item.title}
+              key={item.href}
               className="flex flex-col gap-4 px-6 py-6 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className={activeTab === "events" ? "max-w-[640px]" : undefined}>
