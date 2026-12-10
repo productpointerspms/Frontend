@@ -14,19 +14,19 @@ interface Stat {
 const stats: Stat[] = [
   {
     icon: "/images/homepage/groupProfile.png",
-    value: 500,
+    value: 1519,
     suffix: "+",
     label: "Community Members",
   },
   {
     icon: "/images/homepage/groupProfile.png",
-    value: 276,
+    value: 204,
     suffix: "+",
     label: "Professionals Trained",
   },
   {
     icon: "/images/homepage/profile.png",
-    value: 15,
+    value: 27,
     suffix: "+",
     label: "Expert Mentors",
   },
@@ -105,7 +105,7 @@ function StatItem({ stat, start }: { stat: Stat; start: boolean }) {
       </div>
 
       <p className="text-3xl md:text-[48px] font-bold text-[#5818D0]">
-        {count}
+        {count.toLocaleString("en-US")}
         {stat.suffix}
       </p>
 

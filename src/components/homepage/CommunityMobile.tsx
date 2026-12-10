@@ -7,7 +7,7 @@ export default function CommunityMobile() {
       iconSrc: "/images/networkIcon.png", // Update with your actual icon path
       title: "Global Network",
       description:
-        "Connect with professionals from 20+ countries and diverse backgrounds",
+        "Connect with professionals from 13+ countries and diverse backgrounds",
     },
     {
       iconSrc: "/images/supportIcon.png", // Update with your actual icon path
@@ -19,7 +19,7 @@ export default function CommunityMobile() {
       iconSrc: "/images/careerIcon.png", // Update with your actual icon path
       title: "Career Growth",
       description:
-        "95% of our members report significant career advancement within 12 months",
+        "97% of our members report significant career advancement within 12 months",
     },
   ];
   return (
@@ -62,7 +62,7 @@ export default function CommunityMobile() {
               {/* Active Members */}
               <div className="bg-white/20 backdrop-blur-sm rounded-[3.6px] text-center  p-2 flex flex-col justify-center items-center">
                 <h3 className="text-[11px] font-bold text-[#FFFFFF] pb-3 ">
-                  167+
+                  1,519+
                 </h3>
                 <p className="text-[#FFFFFF] text-[7px] leading-[5.2px] font-normal">
                   Active Members
@@ -72,7 +72,7 @@ export default function CommunityMobile() {
               {/* Countries */}
               <div className="bg-white/20 backdrop-blur-sm rounded-[3.6px] text-center  p-2  flex flex-col justify-center items-center">
                 <h3 className=" text-[11px] font-bold text-[#FFFFFF] pb-3">
-                  11+
+                  13+
                 </h3>
                 <p className="text-[#FFFFFF] text-[7px] leading-[5.2px] font-normal">
                   Countries

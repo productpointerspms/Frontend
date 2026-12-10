@@ -80,7 +80,7 @@ export default function PMCoachingHero() {
 
             {/* Subheading */}
             <p className="text-xs md:text-xl  text-white/90 mb-2 md:w-[670px] w-[343px] mx-auto leading-5 md:leading-[39px]">
-              Join 500+ professionals who've transformed their careers with
+              Join 1,519+ professionals who've transformed their careers with
               ProductPointers. Your journey to product leadership starts here.
             </p>
 

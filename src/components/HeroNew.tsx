@@ -91,7 +91,7 @@ const HeroNew: React.FC = () => {
             ))}
           </div>
           <p className="text-[10px] min-[375px]:text-xs md:text-sm text-[#15010D] opacity-60 whitespace-nowrap">
-            Trusted by <span className="font-bold opacity-100">300+</span> aspiring Product Managers building real experience
+            Trusted by <span className="font-bold opacity-100">1,519+</span> aspiring Product Managers building real experience
           </p>
         </div>
       </div>
