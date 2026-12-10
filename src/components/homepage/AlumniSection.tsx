@@ -55,7 +55,7 @@ export default function AlumniSection() {
         {/* Header */}
         <div className="max-w-xl mb-8 md:mb-12">
           <p className="mb-4 text-xs md:text-base md:font-semibold font-medium uppercase tracking-[1.613px] leading-[17.28px] text-[#5818D0]">
-            300+ ALUMNI AND COUNTING
+            204+ ALUMNI AND COUNTING
           </p>
           <h2 className="md:w-auto w-80 md:text-[30.8px] text-[20px] md:font-bold font-semibold md:leading-[43.47px] leading-normal text-[#0E0A1A] tracking-[-1.134px]">
             Meet Some of Our Alumni

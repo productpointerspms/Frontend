@@ -23,12 +23,12 @@ const RealStories: React.FC = () => {
 
         {/* Stats Row */}
         <div className="flex flex-col sm:flex-row justify-center items-center gap-6 mb-16">
-          {/* Card 1: 300+ */}
+          {/* Card 1: 204+ */}
           <div className="bg-white rounded-[24px] shadow-[0_4px_20px_0_rgba(92,28,197,0.02)] border border-purple-50/80 p-8 flex flex-col items-center text-center w-full max-w-[280px]">
             <div className="text-[#6024D0] mb-4">
               <Briefcase size={26} className="stroke-[1.5]" />
             </div>
-            <h3 className="text-3xl font-extrabold text-[#6024D0] mb-1">300+</h3>
+            <h3 className="text-3xl font-extrabold text-[#6024D0] mb-1">204+</h3>
             <p className="text-sm text-[#15010D]/60 font-medium">Product Managers trained</p>
           </div>
 

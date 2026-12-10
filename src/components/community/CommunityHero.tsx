@@ -4,7 +4,7 @@ import { bricolage } from "@/lib/fonts";
 
 // Headings share the PPIP/PPAP display face — variable weight covers 200-800.
 const stats = [
-  { value: "500+", label: "Alumni Members" },
+  { value: "1,519+", label: "Community Members" },
   { value: "97%", label: "Career Advancement Rate" },
   { value: "13+", label: "Countries Reached" },
 ];

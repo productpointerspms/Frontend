@@ -186,7 +186,7 @@ export default function AcceleratorPage() {
               </div>
               <div className="pt-[20px]">
                 <h4 className="text-[#14010D] font-[Montserrat] text-[18px] not-italic font-semibold leading-[28px]">Global Networking</h4>
-                <p className="text-[#15010D] font-[Montserrat] text-[13px] not-italic font-normal leading-[22px]">Connect with a vibrant community of product professionals across 20+ countries</p>
+                <p className="text-[#15010D] font-[Montserrat] text-[13px] not-italic font-normal leading-[22px]">Connect with a vibrant community of product professionals across 13+ countries</p>
               </div>
             </div>
           </div>
