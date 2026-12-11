@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { candidateProgressPath, requestInterview as request } from "@/lib/interview";
 import { readFrame } from "@/lib/faceMonitor";
 import { CandidateVoice, type VoiceState } from "./CandidateVoice";
+import { KomeVoice, type KomeClock } from "./KomeVoice";
 import { ProgramDialog } from "./ProgramControls";
 import { CandidateInterviewSetup } from "./CandidateInterviewSetup";
 import { formatTime, MediaPreview } from "./InterviewMedia";
@@ -23,6 +24,12 @@ type Session = {
   flagLimit?: number;
   maxFollowUps?: number;
   disqualified?: boolean;
+  // Kome v2: interview by track and category; the backend owns the clock.
+  version?: 2;
+  track?: { id: string; name: string };
+  categories?: { number: number; id: string; name: string }[];
+  categorySeconds?: number;
+  state?: KomeClock;
 };
 type FlagType = "face_missing" | "multiple_faces" | "looking_away" | "camera_off" | "microphone_off";
 
@@ -74,6 +81,16 @@ export function CandidateInterview() {
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const answers = useRef<Record<string, string>>({});
+  // Kome v2: the backend clock, and the browser's offset from server time.
+  const [clock, setClock] = useState<KomeClock | null>(null);
+  const [offsetMs, setOffsetMs] = useState(0);
+  const [komeFinished, setKomeFinished] = useState(false);
+  const applyClock = useCallback((state?: KomeClock) => {
+    if (!state) return;
+    setClock(state);
+    setOffsetMs(Date.parse(state.serverTime) - Date.now());
+    if (state.phase === "ended") setKomeFinished(true);
+  }, []);
   const video = useRef<HTMLVideoElement>(null);
   const submitting = useRef(false);
 
@@ -91,6 +108,7 @@ export function CandidateInterview() {
           return;
         }
         setSession(data);
+        applyClock(data.state);
         answers.current = { ...data.answers };
         // Resume at the first question without an answer.
         setIndex(Math.max(0, data.questions?.findIndex((q) => !data.answers[q.id]) ?? 0));
@@ -144,6 +162,16 @@ export function CandidateInterview() {
   }
 
   const live = Boolean(session?.deadline && !session.submitted && !submittedAt);
+  const kome = session?.version === 2;
+  const categorySeconds = clock?.categoryDeadline
+    ? Math.max(0, Math.ceil((Date.parse(clock.categoryDeadline) - (now + offsetMs)) / 1000))
+    : 0;
+  // Ticks with the category clock: later categories' time is fixed.
+  const interviewSeconds = clock
+    ? clock.phase === "category"
+      ? categorySeconds + Math.max(0, clock.interviewSecondsRemaining - clock.secondsRemaining)
+      : clock.interviewSecondsRemaining
+    : 0;
   const remaining = Math.max(0, Math.ceil((Date.parse(session?.deadline ?? "") - now) / 1000));
   const question = session?.questions?.[index];
 
@@ -174,6 +202,18 @@ export function CandidateInterview() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [live, session, submit]);
+
+  // Kome v2: ping while the page is open, so a dropped connection is measured
+  // and the lost time returned on reconnect; refreshes the backend clock.
+  useEffect(() => {
+    if (!live || !kome || !token) return;
+    const beat = () => request<{ state: KomeClock }>(token, "/heartbeat", "POST")
+      .then(result => applyClock(result.state))
+      .catch(() => undefined);
+    beat();
+    const timer = window.setInterval(beat, 10000);
+    return () => window.clearInterval(timer);
+  }, [live, kome, token, applyClock]);
 
   // Reports a breach. The server keeps the count; the third ends the interview.
   const reportFlag = useCallback(async (type: FlagType) => {
@@ -249,11 +289,16 @@ export function CandidateInterview() {
       {done ? (
         <section className={ui.completed} aria-labelledby="interview-completed">
           {session?.disqualified ? <ShieldAlert size={48} aria-hidden /> : <CircleCheck size={48} aria-hidden />}
-          <p className={ui.eyebrow}>{session?.disqualified ? "Interview ended" : "Interview submitted"}</p>
-          <h1 id="interview-completed">{session?.disqualified ? "Your interview has ended." : "Interview completed."}</h1>
+          <p className={ui.eyebrow}>{session?.disqualified ? "Interview ended" : kome ? "Status: Completed" : "Interview submitted"}</p>
+          <h1 id="interview-completed">{session?.disqualified ? "Your interview has ended." : kome ? "Interview Completed!" : "Interview completed."}</h1>
           {session?.disqualified
             ? <p>The interview ended after {flagLimit} proctoring warnings. Your responses so far have been submitted for review.</p>
-            : <p>Thank you. Your interview has been submitted successfully. The ProductPointers team will review your responses and share the next steps with you by email.</p>}
+            : kome
+              ? <>
+                  <p>You have successfully completed your ProductPointers apprenticeship interview.</p>
+                  <p><strong>Next steps:</strong> Our team will review your interview results and share the next steps with you.</p>
+                </>
+              : <p>Thank you. Your interview has been submitted successfully. The ProductPointers team will review your responses and share the next steps with you by email.</p>}
           {submittedAt && <p className={styles.hint}><strong>Submitted securely</strong><br />
             {new Date(submittedAt).toLocaleString("en-NG", { dateStyle: "long", timeStyle: "short" })}</p>}
           <p className={styles.hint}>You can safely close this window.</p>
@@ -275,6 +320,7 @@ export function CandidateInterview() {
               const started = await request<Session>(token, "/start", "POST");
               setNow(Date.now());
               setSession(started);
+              applyClock(started.state);
               setIndex(0);
             } catch (e) {
               setError(e instanceof Error ? e.message : "Could not start the interview.");
@@ -285,7 +331,7 @@ export function CandidateInterview() {
           starting={busy}
           error={error || cameraError}
         />
-      ) : question && session ? (
+      ) : session && (kome || question) ? (
         <div className={ui.layout}>
           <section className={ui.roomMedia} aria-label="Interview room">
             <div className={ui.stage}>
@@ -318,7 +364,15 @@ export function CandidateInterview() {
                 {voice.state === "failed" ? "Disconnected" : voice.state === "connecting" ? "Connecting…" : "Connected"}
                 <small>{voice.state === "speaking" ? "Kome is speaking" : voice.state === "listening" ? "Your turn" : voice.state === "connecting" ? "Please wait" : voice.state === "failed" ? "Reconnect to continue" : ""}</small>
               </span>
-              <button type="button" className={ui.danger} disabled={busy} onClick={() => setDialog("end")}>End interview</button>
+              <button
+                type="button"
+                className={ui.danger}
+                disabled={busy || (kome && !komeFinished)}
+                title={kome && !komeFinished ? "Available when Kome finishes the interview" : undefined}
+                onClick={() => (kome ? void submit() : setDialog("end"))}
+              >
+                End interview
+              </button>
             </div>
             {voice.state === "failed" && (
               <div className={ui.reconnect}>
@@ -327,7 +381,24 @@ export function CandidateInterview() {
               </div>
             )}
             {cameraError && <p role="alert">{cameraError}</p>}
-            {live && <CandidateVoice
+            {live && kome && <KomeVoice
+              key={voiceRun}
+              active={live}
+              deadline={clock?.phase === "category" ? clock.categoryDeadline : null}
+              offsetMs={offsetMs}
+              handlers={{
+                microphone,
+                speaker,
+                connect: (sdp, signal) => request(token, "/voice", "POST", { id: "kome", sdp }, signal),
+                tool: (name, args) => request(token, "/tool", "POST", { name, arguments: args }),
+                transcript: (entries) => request(token, "/transcript", "POST", { entries }),
+                clock: applyClock,
+                speech: (text, isDone) => setKomeSays({ text, done: isDone }),
+                state: (state, message) => setVoice({ state, message }),
+                finished: () => setKomeFinished(true),
+              }}
+            />}
+            {live && !kome && question && <CandidateVoice
               key={voiceRun}
               active={live}
               handlers={{
@@ -348,6 +419,36 @@ export function CandidateInterview() {
               }}
             />}
           </section>
+          {kome ? (
+          <section className={ui.panel} aria-label="Current interview area">
+            <div className={ui.progress}>
+              <div className={ui.questionProgress}>
+                <strong>
+                  {clock?.category
+                    ? `Area ${clock.category.number} of ${session.categories?.length ?? 6}`
+                    : komeFinished || clock?.phase === "finishing" ? "All areas covered" : "Introduction"}
+                </strong>
+                {clock?.phase === "category" && <time>{formatTime(categorySeconds)} left in this area</time>}
+              </div>
+              <progress
+                aria-label="Interview progress"
+                value={clock?.category ? clock.category.number : komeFinished || clock?.phase === "finishing" ? session.categories?.length ?? 6 : 0}
+                max={session.categories?.length ?? 6}
+              />
+            </div>
+            <div className={ui.panelInner}>
+              <p className={ui.eyebrow}>{session.track?.name ?? "Apprenticeship"} interview</p>
+              <h1>{clock?.category?.name ?? (komeFinished ? "Interview complete" : "Welcome")}</h1>
+              <p className={styles.hint}>
+                {komeFinished
+                  ? "Kome has finished. Select End interview to submit your interview."
+                  : "Kome asks the questions aloud. Answer naturally with examples from your own experience. When you finish an answer, stop talking; Kome may ask a follow-up or move on."}
+              </p>
+              {clock?.phase === "category" && <p className={styles.hint}>Interview time left: {formatTime(interviewSeconds)}</p>}
+              {error && <p className={styles.error} role="alert">{error}</p>}
+            </div>
+          </section>
+          ) : question && (
           <section className={ui.panel} aria-label="Current question">
             <div className={ui.progress}>
               <div className={ui.questionProgress}>
@@ -364,6 +465,7 @@ export function CandidateInterview() {
               {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
           </section>
+          )}
         </div>
       ) : (
         <section className={ui.completed}>
@@ -378,8 +480,13 @@ export function CandidateInterview() {
       )}
       {dialog === "help" && (
         <ProgramDialog title="Interview help" close={() => setDialog(null)}>
-          <p>Kome asks each question aloud. Answer naturally, then stop talking when you are done; Kome moves on by itself.</p>
-          <p>Keep your face in the camera frame and face the screen. If the voice connection drops, select Reconnect: the interview resumes from your current question and the timer keeps running.</p>
+          {kome ? <>
+            <p>Kome asks questions aloud on six areas of your track. Answer naturally, then stop talking when you are done; Kome may ask a follow-up or move to the next area.</p>
+            <p>Keep your face in the camera frame and face the screen. If the voice connection drops, select Reconnect: the interview resumes where you were, and time lost to the connection is given back (up to two minutes in total).</p>
+          </> : <>
+            <p>Kome asks each question aloud. Answer naturally, then stop talking when you are done; Kome moves on by itself.</p>
+            <p>Keep your face in the camera frame and face the screen. If the voice connection drops, select Reconnect: the interview resumes from your current question and the timer keeps running.</p>
+          </>}
         </ProgramDialog>
       )}
     </main>
