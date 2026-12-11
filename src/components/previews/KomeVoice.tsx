@@ -12,6 +12,8 @@ export type KomeClock = {
   category: { number: number; id: string; name: string } | null;
   categoryDeadline: string | null;
   secondsRemaining: number;
+  // Total assessment time left (spec 3.2): this category plus later ones.
+  interviewSecondsRemaining: number;
   serverTime: string;
 };
 

@@ -166,6 +166,12 @@ export function CandidateInterview() {
   const categorySeconds = clock?.categoryDeadline
     ? Math.max(0, Math.ceil((Date.parse(clock.categoryDeadline) - (now + offsetMs)) / 1000))
     : 0;
+  // Ticks with the category clock: later categories' time is fixed.
+  const interviewSeconds = clock
+    ? clock.phase === "category"
+      ? categorySeconds + Math.max(0, clock.interviewSecondsRemaining - clock.secondsRemaining)
+      : clock.interviewSecondsRemaining
+    : 0;
   const remaining = Math.max(0, Math.ceil((Date.parse(session?.deadline ?? "") - now) / 1000));
   const question = session?.questions?.[index];
 
@@ -438,7 +444,7 @@ export function CandidateInterview() {
                   ? "Kome has finished. Select End interview to submit your interview."
                   : "Kome asks the questions aloud. Answer naturally with examples from your own experience. When you finish an answer, stop talking; Kome may ask a follow-up or move on."}
               </p>
-              <p className={styles.hint}>Overall time limit: {formatTime(remaining)}</p>
+              {clock?.phase === "category" && <p className={styles.hint}>Interview time left: {formatTime(interviewSeconds)}</p>}
               {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
           </section>
