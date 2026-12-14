@@ -74,10 +74,11 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
     let respondAfterKome = false;
     let spoken = { response: "", text: "" };
     let queue = Promise.resolve();
-    // Backend calls in session order; a failure is reported, the queue goes on.
+    // Backend calls in session order. A failure ends this session (so Kome doesn't keep talking
+    // behind the Reconnect prompt); reconnecting resumes from the backend's state.
     const enqueue = (job: () => Promise<void>) => {
       queue = queue.then(job).catch(() => {
-        if (!abort.signal.aborted) h().state("failed", "Your interview could not reach the server. Reconnect to continue.");
+        fail("Your interview could not reach the server. Reconnect to continue.");
       });
     };
 
@@ -220,9 +221,16 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
                 handleTool(message.item.name, message.item.call_id, message.item.arguments || "{}");
               }
               break;
-            case "error":
+            case "error": {
+              // Before the opening, any error means Kome can't start. After it, most errors are
+              // rejected client events and harmless; a server error or an expired session is fatal.
+              const err = (message.error ?? {}) as { type?: string; code?: string; message?: string };
               if (!opened) fail("The interviewer could not start. Check your connection and try again.");
+              else if (err.type === "server_error" || err.code === "session_expired") {
+                fail("The voice connection was interrupted. Reconnecting resumes from where you were.");
+              } else console.warn("Kome voice error", err.code ?? err.type, err.message);
               break;
+            }
           }
         };
         channel.onopen = () => send({ type: "response.create" });
