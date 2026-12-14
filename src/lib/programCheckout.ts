@@ -182,12 +182,18 @@ export async function checkProgramAvailability(code: string, signal?: AbortSigna
   if ((statusCode !== undefined && !SUCCESS_CODES.has(statusCode)) || !data || !data.code) return { state: "closed" };
   if (data.isActive === false) return { state: "closed" };
   const fee = Number(data.fee);
+  const installments = parseInstallments(data.installments);
+  // Some programs (e.g. PPFP) define split plans without their own schedule, and keep the schedule on the
+  // program itself. A plan with the same number of payments uses that program schedule.
+  const paymentPlans = (await plansRequest).map((p) =>
+    p.installments.length === 0 && installments.length === p.numberOfInstallments ? { ...p, installments } : p
+  );
   return {
     state: "open",
     feeNgn: Number.isFinite(fee) && fee > 0 ? fee : null,
     startsAt: typeof data.startTime === "string" && data.startTime ? data.startTime : null,
-    installments: parseInstallments(data.installments),
-    paymentPlans: await plansRequest,
+    installments,
+    paymentPlans,
   };
 }
 
@@ -212,8 +218,13 @@ async function fetchPaymentPlans(code: string, signal?: AbortSignal): Promise<Pr
         isDefault: p.isDefault === true,
         installments: parseInstallments(p.installments),
       }))
-      // A plan is only usable if its schedule is present and matches its declared length.
-      .filter((p) => p.installments.length > 0 && p.installments.length === p.numberOfInstallments)
+      // A schedule, when present, must match the plan's declared length. Plans may come without one
+      // (e.g. PPMP's one-time plan, PPFP's split plans): amounts then come from the program fee/schedule
+      // or the static plan.
+      .filter((p) =>
+        p.numberOfInstallments > 0 &&
+        (p.installments.length === 0 || p.installments.length === p.numberOfInstallments)
+      )
       .sort((a, b) => a.numberOfInstallments - b.numberOfInstallments);
   } catch (err) {
     if (signal?.aborted) throw err;
@@ -244,18 +255,36 @@ const describeSchedule = (schedule: ProgramInstallment[]) =>
 const isEqualSchedule = (schedule: ProgramInstallment[]) => schedule.every((i) => i.amountNgn === schedule[0].amountNgn);
 
 /** Builds a checkout plan from a backend payment plan, borrowing copy from the static plan of the same shape. */
-function fromPaymentPlan(program: CheckoutProgram, plan: ProgramPaymentPlan): CheckoutPlan {
+function fromPaymentPlan(program: CheckoutProgram, plan: ProgramPaymentPlan, feeNgn: number | null): CheckoutPlan {
   const { installments: schedule } = plan;
   if (plan.numberOfInstallments === 1) {
     const full = program.plans.find((p) => p.kind === "full");
+    // Without a schedule the amount is the program fee (see quotePlan).
     return {
       id: plan.id,
       paymentPlanId: plan.id,
       label: full?.label ?? plan.title,
       detail: full?.detail ?? "One-time payment",
       kind: "full",
-      amountNgn: schedule[0].amountNgn,
-      schedule,
+      amountNgn: schedule[0]?.amountNgn ?? feeNgn ?? full?.amountNgn ?? 0,
+      schedule: schedule.length > 0 ? schedule : undefined,
+    };
+  }
+  if (schedule.length === 0) {
+    // Split plan with no schedule from the backend: show the static plan's price as an estimate.
+    // The backend sets the real amount, shown on the payment step.
+    const count = plan.numberOfInstallments;
+    const known = program.plans.find((p) => p.kind === "installment" && p.payments === count);
+    const fullFee = feeNgn ?? program.plans.find((p) => p.kind === "full")?.amountNgn ?? 0;
+    const amountNgn = known?.amountNgn ?? Math.ceil(fullFee / count);
+    return {
+      id: plan.id,
+      paymentPlanId: plan.id,
+      label: `Pay in ${count} installments`,
+      detail: known?.detail ?? `${naira(amountNgn)} × ${count}`,
+      kind: "installment",
+      amountNgn,
+      payments: count,
     };
   }
   return {
@@ -278,7 +307,9 @@ export function resolvePlans(program: CheckoutProgram, availability: Availabilit
   if (program.plans.some((p) => p.kind === "product")) return program.plans;
   const base = program.plans.filter((p) => p.kind !== "installment");
   if (availability.state === "open" && availability.paymentPlans.length > 0) {
-    return availability.paymentPlans.map((p) => fromPaymentPlan(program, p));
+    const backend = availability.paymentPlans.map((p) => fromPaymentPlan(program, p, availability.feeNgn));
+    // Programs whose backend lists only split plans still offer paying in full (registered without a plan id).
+    return backend.some((p) => p.kind === "full") ? backend : [...base, ...backend];
   }
   const schedule = availability.state === "open" ? availability.installments : [];
   if (schedule.length < 2) return base;
@@ -344,6 +375,13 @@ export function quotePlan(program: CheckoutProgram, plan: CheckoutPlan, availabi
       note: later.length
         ? `Today you pay the ${(schedule[0].title || "first payment").toLowerCase()}. Then: ${later.map((i) => `${naira(i.amountNgn)}${i.dueAfterDays ? ` within ${i.dueAfterDays} days` : ""}`).join(", ")}.`
         : undefined,
+    };
+  }
+  if (plan.kind === "installment") {
+    // Split plan without a backend schedule: the first payment is an estimate until the payment step.
+    return {
+      dueTodayNgn: plan.amountNgn,
+      note: `Today you pay the first of ${plan.payments ?? "several"} payments. The exact amount is confirmed on the payment step.`,
     };
   }
   const fullPlan = program.plans.find(p => p.kind === "full");
