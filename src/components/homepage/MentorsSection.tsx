@@ -90,7 +90,7 @@ const mentors: Mentor[] = [
   {
     id: 7,
     name: "Tracy Ogilo",
-    role: "Product Manager",
+    role: "Founder",
     company: "PryceBuddy",
     experience: "4+ Years of Experience",
     image: "/images/homepage/tracy.png",

@@ -50,7 +50,7 @@ const MentorshipSection = () => {
     },
     {
       name: "Tracy Ogilo",
-      role: "Product Manager, PryceBuddy",
+      role: "Founder, PryceBuddy",
       experience: "4+ Years of Experience",
       image: "/images/ppap/mentors/tracy.jpg",
       linkedin: "https://www.linkedin.com/in/tracyogilo",
