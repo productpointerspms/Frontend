@@ -367,9 +367,11 @@ export function CandidateInterview() {
               <button
                 type="button"
                 className={ui.danger}
-                disabled={busy || (kome && !komeFinished)}
-                title={kome && !komeFinished ? "Available when Kome finishes the interview" : undefined}
-                onClick={() => (kome ? void submit() : setDialog("end"))}
+                // Kome v2: available once Kome finishes, or if the voice connection is lost (then with a
+                // confirmation), so a candidate who can't reconnect isn't stuck until the deadline.
+                disabled={busy || (kome && !komeFinished && voice.state !== "failed")}
+                title={kome && !komeFinished && voice.state !== "failed" ? "Available when Kome finishes the interview" : undefined}
+                onClick={() => (kome && komeFinished ? void submit() : setDialog("end"))}
               >
                 End interview
               </button>
