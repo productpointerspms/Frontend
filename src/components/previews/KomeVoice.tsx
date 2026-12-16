@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { VoiceState } from "./CandidateVoice";
 
 // After Kome stops talking, this much silence counts as "nothing said yet".
@@ -26,7 +26,7 @@ type Handlers = {
   // Relays one of Kome's function calls; the backend decides (spec 11.3).
   tool: (name: string, args: string) => Promise<{ output: unknown; state: KomeClock }>;
   // Sends finished transcript lines (spec 10.2). Resending an id is safe.
-  transcript: (entries: { id?: string; speaker: "kome" | "candidate"; text: string }[]) => Promise<{ state: KomeClock }>;
+  transcript: (entries: { id?: string; categoryId?: string; speaker: "kome" | "candidate"; text: string }[]) => Promise<{ state: KomeClock }>;
   clock: (state: KomeClock) => void;
   speech: (text: string, done: boolean) => void;
   state: (state: VoiceState, message?: string) => void;
@@ -41,19 +41,20 @@ type Handlers = {
  * in the order the session produced them, so Kome's lines are labelled against
  * the right category.
  */
-export function KomeVoice({ active, deadline, offsetMs, handlers }: {
+export function KomeVoice({ active, clock, offsetMs, handlers, drain }: {
   active: boolean;
   // The active category's deadline from the backend, and the browser's clock
   // offset from the server's, so expiry fires on server time.
-  deadline: string | null;
+  clock: KomeClock | null;
+  drain: RefObject<(() => Promise<void>) | null>;
   offsetMs: number;
   handlers: Handlers;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const latest = useRef(handlers);
   latest.current = handlers;
-  const expiry = useRef<{ deadline: string | null; offsetMs: number }>({ deadline, offsetMs });
-  expiry.current = { deadline, offsetMs };
+  const timing = useRef({ clock, offsetMs });
+  timing.current = { clock, offsetMs };
 
   useEffect(() => {
     if (!active) return;
@@ -63,7 +64,9 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
     let stream: MediaStream | undefined;
     let channel: RTCDataChannel | undefined;
     let silence: ReturnType<typeof setTimeout> | undefined;
+    let replyTimer: ReturnType<typeof setTimeout> | undefined;
     let expiryTimer: ReturnType<typeof setInterval> | undefined;
+    const utteranceCategories = new Map<string, string>();
     const handledCalls = new Set<string>();
     let silences = 0;
     let ending = false;
@@ -71,7 +74,9 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
     let komeSpeaking = false;
     let candidateSpeaking = false;
     let expiredFor: string | null = null;
-    let respondAfterKome = false;
+    let responseActive = false;
+    let responseNeeded = false;
+    let introducing = timing.current.clock?.phase === "introduction";
     let spoken = { response: "", text: "" };
     let queue = Promise.resolve();
     // Backend calls in session order. A failure ends this session (so Kome doesn't keep talking
@@ -80,6 +85,17 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
       queue = queue.then(job).catch(() => {
         fail("Your interview could not reach the server. Reconnect to continue.");
       });
+    };
+
+    const unsaved = new Map<string, Parameters<Handlers["transcript"]>[0][number]>();
+    drain.current = async () => {
+      await queue;
+      // A transport failure can interrupt the final write. Transcript IDs
+      // make retrying it safe before the interview is sealed.
+      for (const [id, entry] of unsaved) {
+        await h().transcript([entry]);
+        unsaved.delete(id);
+      }
     };
 
     const send = (event: object) => {
@@ -93,7 +109,7 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
     const stop = () => {
       abort.abort();
       clearTimeout(silence);
-      clearInterval(expiryTimer);
+      clearTimeout(replyTimer);
       peer?.close();
       stream?.getTracks().forEach(track => track.stop());
       if (audio.current) audio.current.srcObject = null;
@@ -111,17 +127,41 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
         send({ type: "response.create" });
       }, SILENCE_MS);
     };
-    // Category time is up (spec 3.2). Tell Kome once per category, without
-    // cutting either speaker off: wait for Kome to finish, and let the
-    // candidate's turn end on its own.
+    // A connected data channel can outlive an unresponsive interviewer.
+    // Give the candidate a way to reconnect if a reply never reaches playback.
+    const expectReply = () => {
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => h().state("failed", "Kome has stopped responding. Reconnect to resume, or end the interview to submit your recorded answers."), 20000);
+    };
+    const respondWhenQuiet = () => {
+      if (abort.signal.aborted || !responseNeeded || responseActive || komeSpeaking || candidateSpeaking) return;
+      responseNeeded = false;
+      clearTimeout(silence);
+      expectReply();
+      send({ type: "response.create" });
+    };
+    // Clock transitions run independently of model tool calls. Queue them with
+    // transcript writes so completed lines stay with the area they came from.
+    const advance = (name: "next_question" | "category_timeout", id?: string) => {
+      enqueue(async () => {
+        const result = await h().tool(name, JSON.stringify(id ? { category_id: id } : {}));
+        h().clock(result.state);
+        const output = result.output as { status: string };
+        if (output.status === "unchanged") { expiredFor = null; return; }
+        if (output.status !== "category_started" && output.status !== "all_categories_done") return;
+        silences = 0;
+        note("The server has already advanced the interview. Follow its instruction now: " + JSON.stringify(output));
+        responseNeeded = true;
+        respondWhenQuiet();
+      });
+    };
     const checkExpiry = () => {
-      const { deadline: due, offsetMs: offset } = expiry.current;
-      if (!due || ending || expiredFor === due) return;
-      if (Date.now() + offset < Date.parse(due)) return;
+      const { clock, offsetMs } = timing.current;
+      const due = clock?.categoryDeadline;
+      if (!clock?.category || !due || ending || expiredFor === due) return;
+      if (Date.now() + offsetMs < Date.parse(due)) return;
       expiredFor = due;
-      note("The backend reports that the time for this category is up. Stop probing it now and call next_question.");
-      if (komeSpeaking) respondAfterKome = true;
-      else if (!candidateSpeaking) { clearTimeout(silence); send({ type: "response.create" }); }
+      advance("category_timeout", clock.category.id);
     };
     const handleTool = (name: string, callId: string, args: string) => {
       enqueue(async () => {
@@ -129,7 +169,10 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
         h().clock(result.state);
         silences = 0;
         send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(result.output) } });
-        send({ type: "response.create" });
+        // Tool output can arrive before response.done. A response.create at
+        // that point is rejected because the previous response is still active.
+        responseNeeded = true;
+        respondWhenQuiet();
         const output = result.output as { ok?: boolean };
         if (name === "end_interview" && output.ok) {
           ending = true;
@@ -143,12 +186,20 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
     };
     const saveLine = (id: string | undefined, speaker: "kome" | "candidate", text: string) => {
       if (!text.trim()) return;
+      const categoryId = id ? utteranceCategories.get(id) : undefined;
+      if (id) utteranceCategories.delete(id);
+      const lineId = id || crypto.randomUUID();
+      const entry = { id: lineId, speaker, categoryId, text: text.trim().slice(0, 8000) };
+      unsaved.set(lineId, entry);
       enqueue(async () => {
-        const result = await h().transcript([{ id, speaker, text: text.trim().slice(0, 8000) }]);
+        const result = await h().transcript([entry]);
+        unsaved.delete(lineId);
         h().clock(result.state);
       });
     };
 
+    // The page clock keeps advancing even when the voice transport closes.
+    expiryTimer = setInterval(checkExpiry, 500);
     (async () => {
       h().state("connecting");
       try {
@@ -170,6 +221,7 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
           if (peer?.connectionState === "failed") fail("The voice connection was lost. Reconnecting resumes from where you were.");
         };
         channel = peer.createDataChannel("oai-events");
+        channel.onclose = () => fail("The voice connection closed. Reconnect to resume or end the interview.");
         channel.onmessage = event => {
           if (abort.signal.aborted) return;
           const message = JSON.parse(event.data);
@@ -187,29 +239,49 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
               saveLine(message.item_id, "kome", text);
               break;
             }
+            case "response.created":
+              responseActive = true;
+              break;
+            case "response.done":
+              responseActive = false;
+              respondWhenQuiet();
+              break;
             case "output_audio_buffer.started":
               komeSpeaking = true;
+              clearTimeout(replyTimer);
               clearTimeout(silence);
               h().state("speaking");
               break;
             case "output_audio_buffer.stopped":
               komeSpeaking = false;
               if (ending) { h().state("ended"); h().finished(); stop(); return; }
+              if (introducing) {
+                // Generation can finish seconds before its audio reaches the candidate.
+                introducing = false;
+                advance("next_question");
+                break;
+              }
               if (!opened) {
                 opened = true;
                 stream?.getAudioTracks().forEach(track => { track.enabled = true; });
               }
-              if (respondAfterKome) { respondAfterKome = false; send({ type: "response.create" }); break; }
+              if (responseNeeded) { respondWhenQuiet(); break; }
               h().state("listening");
               armSilence();
               break;
             case "input_audio_buffer.speech_started":
               candidateSpeaking = true;
+              clearTimeout(replyTimer);
+              if (message.item_id && timing.current.clock?.category) {
+                utteranceCategories.set(message.item_id, timing.current.clock.category.id);
+              }
               clearTimeout(silence);
               silences = 0;
               break;
             case "input_audio_buffer.speech_stopped":
               candidateSpeaking = false;
+              expectReply();
+              respondWhenQuiet();
               break;
             case "conversation.item.input_audio_transcription.completed":
               if (typeof message.transcript === "string") saveLine(message.item_id, "candidate", message.transcript);
@@ -233,8 +305,14 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
             }
           }
         };
-        channel.onopen = () => send({ type: "response.create" });
-        expiryTimer = setInterval(checkExpiry, 500);
+        channel.onopen = () => {
+          expectReply();
+          if (introducing) {
+            note("Deliver the configured spoken introduction in full. Stop after the introduction and wait for the first category from the server.");
+          }
+          send(introducing ? { type: "response.create", response: { tool_choice: "none" } } : { type: "response.create" });
+        };
+
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
         const answer = await h().connect(offer.sdp!, abort.signal);
@@ -245,7 +323,7 @@ export function KomeVoice({ active, deadline, offsetMs, handlers }: {
           : "The interviewer could not connect. Check your connection and try again.");
       }
     })();
-    return stop;
+    return () => { drain.current = null; clearInterval(expiryTimer); stop(); };
   }, [active]);
 
   return <audio ref={audio} autoPlay />;
