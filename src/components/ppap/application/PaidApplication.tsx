@@ -53,7 +53,7 @@ export default function PPAPApplyPage() {
       {step === 3 && result && (
         <ApplicationPaymentStep
           programName="ProductPointers Accelerator Program (PPAP)"
-          programPath="/ppap"
+          programPath="/accelerator"
           programCode="PPAP"
           applicationId={result.applicationId}
           currencyCode={currencyCode}
@@ -206,7 +206,7 @@ function StepTwo({
   return (
     <div className="w-full max-w-3xl animate-in fade-in slide-in-from-right-8 duration-500">
       <Link
-        href="/ppap"
+        href="/accelerator"
         className="inline-flex items-center text-[#6024D0] hover:underline font-medium mb-8 text-xs"
       >
         &larr; Return to PPAP Program Page

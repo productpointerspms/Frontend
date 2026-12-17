@@ -23,7 +23,7 @@ export const metadata: Metadata = buildMetadata({
   title: "ProductPointers Internship Program (PPIP)",
   description:
     "Get real-world Product Management experience. Work on real products, build a portfolio, and gain the hands-on experience employers look for.",
-  path: "/ppip",
+  path: "/apprenticeship",
 });
 
 export default function PPIPPage() {
@@ -44,7 +44,7 @@ export default function PPIPPage() {
       <PricingSection />
       <FAQSection />
       <FinalCTA />
-      <StickyApplyBar href="/ppip/apply" label="Apply for the Apprenticeship" hideOver={["#ppip-final-cta", "footer"]} />
+      <StickyApplyBar href="/apprenticeship/apply" label="Apply for the Apprenticeship" hideOver={["#ppip-final-cta", "footer"]} />
     </div>
   );
 }

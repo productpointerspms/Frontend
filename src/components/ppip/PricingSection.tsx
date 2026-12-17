@@ -44,7 +44,7 @@ export default function PricingSection() {
           {currency.code !== "NGN" && <p className={styles.rateStatus} role="status">{loading ? "Updating conversion…" : isLive ? "Live exchange rate" : error ? "Estimated exchange rate" : "Converted price"}</p>}
           <ul className={styles.benefits}>{benefits.map(benefit => <li key={benefit}><span><Check size={9} strokeWidth={2.5} aria-hidden="true" /></span><p>{benefit}</p></li>)}</ul>
           <div className={styles.divider} />
-          <Link href={`/ppip/apply?plan=scholarship&currency=${currency.code}`} className={styles.apply}>Apply for the Scholarship</Link>
+          <Link href={`/apprenticeship/apply?plan=scholarship&currency=${currency.code}`} className={styles.apply}>Apply for the Scholarship</Link>
         </article>
       </div>
     </section>

@@ -20,7 +20,7 @@ const programs: Program[] = [
     title: "Product Management Accelerator Program",
     description:
       "Build a strong foundation in Product Management through structured learning, practical assignments and mentorship.",
-    href: "/ppap",
+    href: "/accelerator",
     color: {
       badgeBg: "bg-[rgba(88,24,208,0.10)]",
       badgeText: "text-[#5818D0]",
@@ -32,7 +32,7 @@ const programs: Program[] = [
     title: "Product Management Apprenticeship/Internship Program",
     description:
       "Turn what you know into practical experience by working through real product challenges, projects and mentor feedback.",
-    href: "/ppip",
+    href: "/apprenticeship",
     color: {
       badgeBg: "bg-[rgba(255,0,210,0.10)]",
       badgeText: "text-[#FF00D2]",
@@ -45,7 +45,7 @@ const programs: Program[] = [
       "Product Management Mastery Program (PMs with 1+ year experience)",
     description:
       "Deepen your skills in specific areas of Product Management and develop the capabilities needed to grow in your career.",
-    href: "/ppmp",
+    href: "/mastery",
     color: {
       badgeBg: "bg-[rgba(255,187,29,0.10)]",
       badgeText: "text-[#FFBB1D]",
@@ -57,7 +57,7 @@ const programs: Program[] = [
     title: "Fintech Product Management Program",
     description:
       "A practical program for those who want to understand how financial products work across markets.",
-    href: "/ppfp",
+    href: "/fintech",
     color: {
       badgeBg: "bg-[rgba(88,24,208,0.10)]",
       badgeText: "text-[#5818D0]",

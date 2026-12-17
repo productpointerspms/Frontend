@@ -10,7 +10,7 @@ const OpportunitySection: React.FC = () => {
     <section data-ppip-section="OpportunitySection"
       className={`${montserrat.className} relative min-h-[760px] overflow-hidden bg-[#ECE4FA] text-[#110C24] pt-16 pb-0 lg:py-0`}
     >
-      <Link href="/ppip/apply" className={styles.mobileApply}>Apply for the Apprenticeship</Link>
+      <Link href="/apprenticeship/apply" className={styles.mobileApply}>Apply for the Apprenticeship</Link>
       {/* Main container */}
       <div className="relative mx-auto min-h-[760px] max-w-[1440px] px-6 sm:px-10 lg:px-16 flex flex-col lg:flex-row items-center justify-between">
 

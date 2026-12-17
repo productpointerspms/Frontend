@@ -11,7 +11,7 @@ import StickyApplyBar from "@/components/StickyApplyBar";
 
 export const metadata = buildMetadata({
   title: "Product Management Mastery Program (PPMP)",
-  path: "/ppmp",
+  path: "/mastery",
 });
 
 export default function PPMPPage() {

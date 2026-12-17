@@ -72,7 +72,7 @@ const FinalCTA: React.FC = () => {
           </p>
 
           <Link
-            href="/ppip/apply"
+            href="/apprenticeship/apply"
             className="mt-9 inline-flex items-center justify-center rounded-md bg-[#F81CA0] px-9 py-[18px] text-[16px] font-semibold text-white transition-colors hover:bg-[#d9158a]"
           >
             Apply for the Apprenticeship

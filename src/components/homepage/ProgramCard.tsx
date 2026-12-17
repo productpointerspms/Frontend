@@ -18,13 +18,13 @@ const programs: Program[] = [
       "You are new to product or you've learned product basics but still feel lost and need structure",
     outcome:
       "Build a strong foundation and understand how to think like a product manager",
-    landingPath: "/ppap",
+    landingPath: "/accelerator",
   },
   {
     title: "ProductPointers Internship Program (PPIP)",
     whoItsFor: "You need real world experience to confidently apply for roles",
     outcome: "Work on real products and gain hands-on experience",
-    landingPath: "/ppip",
+    landingPath: "/apprenticeship",
   },
   // {
   //   title: "ProductPointers Coaching Program (PPCP)",

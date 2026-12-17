@@ -61,7 +61,7 @@ export const CHECKOUT_PROGRAMS: Record<string, CheckoutProgram> = {
     subtitle: "Foundational Product Management Training",
     duration: "12 weeks",
     format: "Live online classes",
-    landingPath: "/ppap",
+    landingPath: "/accelerator",
     contactHref: "/contact?interest=ppap-enrollment",
     questions: ppapQuestions,
     plans: [
@@ -77,7 +77,7 @@ export const CHECKOUT_PROGRAMS: Record<string, CheckoutProgram> = {
     subtitle: "Build and manage financial products across markets",
     duration: "10 weeks",
     format: "Live online classes",
-    landingPath: "/ppfp",
+    landingPath: "/fintech",
     contactHref: "/contact?interest=ppfp-enrollment",
     questions: [],
     plans: [
@@ -93,7 +93,7 @@ export const CHECKOUT_PROGRAMS: Record<string, CheckoutProgram> = {
     subtitle: "For PMs with 1+ year of experience",
     duration: "Full program",
     format: "Live online classes",
-    landingPath: "/ppmp",
+    landingPath: "/mastery",
     contactHref: "/contact?interest=ppmp-enrollment",
     questions: [],
     plans: [{ id: "full", label: "Full program fee", detail: "One-time payment · no extra fees", kind: "full", amountNgn: 810000 }],

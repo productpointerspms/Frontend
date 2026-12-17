@@ -19,7 +19,7 @@ export const declarations = [
   "I understand that selected scholars will be required to pay the remaining ₦75,000 tuition contribution to secure their place in the accelerator program.",
 ];
 export const ppipTrainingQuestion = "Have you completed foundational product management training?";
-export const ppipAcceleratorPath = "/ppap#pricing";
+export const ppipAcceleratorPath = "/accelerator#pricing";
 
 export type ScholarshipProgram = "PPAP" | "PPIP" | "PPFP" | "PPMP";
 /** Form copy for a program; `scholarship` (live listing) overrides name, amounts and slots when given. */

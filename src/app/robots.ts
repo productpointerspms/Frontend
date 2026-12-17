@@ -10,8 +10,8 @@ export default function robots(): MetadataRoute.Robots {
       // shouldn't surface in search results ahead of their landing pages.
       disallow: [
         "/apply",
-        "/ppap/apply",
-        "/ppip/apply",
+        "/accelerator/apply",
+        "/apprenticeship/apply",
         "/ai-interview",
         "/ppcp/apply",
         "/pptp/apply",

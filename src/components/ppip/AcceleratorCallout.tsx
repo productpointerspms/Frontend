@@ -87,7 +87,7 @@ const AcceleratorCallout: React.FC = () => {
             </div>
 
             <Link
-              href="/ppap"
+              href="/accelerator"
               className="mt-[38px] inline-flex items-center gap-2.5 rounded-[6px] bg-[#F81CA0] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#d9158a]"
             >
               Explore PPAP

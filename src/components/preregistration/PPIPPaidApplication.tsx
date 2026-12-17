@@ -189,7 +189,7 @@ function StepTwo({
   return (
     <div className="w-full max-w-3xl animate-in fade-in slide-in-from-right-8 duration-500">
       <Link
-        href="/ppip"
+        href="/apprenticeship"
         className="inline-flex items-center text-[#6024D0] hover:underline font-medium mb-8 text-xs"
       >
         &larr; Back to PPIP | Internship
@@ -302,7 +302,7 @@ function PaymentStep({
   return (
     <ApplicationPaymentStep
       programName="ProductPointers Internship Program (PPIP)"
-      programPath="/ppip"
+      programPath="/apprenticeship"
       programCode="PPIP"
       applicationId={result.applicationId}
       currencyCode={currency}

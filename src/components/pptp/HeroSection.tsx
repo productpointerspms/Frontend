@@ -22,7 +22,7 @@ const HeroSection = () => {
                         The Product Management Mastery Program (PPMP) helps you specialize, deepen your expertise, and position yourself as a high-impact Product Manager in a competitive market.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4">
-                        <Link href="/ppmp/apply" className="bg-[#6024D0] text-white text-xs px-5 py-2 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#4d1ba8] transition-all">
+                        <Link href="/mastery/apply" className="bg-[#6024D0] text-white text-xs px-5 py-2 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#4d1ba8] transition-all">
                             Apply for the Next Cohort <ChevronRight size={20} />
                         </Link>
                         <button className="bg-white border border-[#101828] text-[#101828] text-xs px-5 py-2 rounded-xl font-bold hover:bg-gray-50 transition-all">

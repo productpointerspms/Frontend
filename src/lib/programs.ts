@@ -16,7 +16,7 @@ export interface ProgramInfo {
   /** Undefined when the program has no discounted "early bird" pricing. */
   originalFeeNgn?: number;
   features: string[];
-  /** Program landing page, e.g. "/ppap". */
+  /** Program landing page, e.g. "/accelerator". */
   landingPath: string;
 }
 
@@ -36,7 +36,7 @@ export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
       "Mentorship & Accountability Support",
       "Community Access & Growth Resources",
     ],
-    landingPath: "/ppap",
+    landingPath: "/accelerator",
   },
   PPIP: {
     code: "PPIP",
@@ -56,7 +56,7 @@ export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
       "Access to a single one-on-one session with a mentor",
       "Access to the ProductPointers Alumni community",
     ],
-    landingPath: "/ppip",
+    landingPath: "/apprenticeship",
   },
   PPFP: {
     code: "PPFP",
@@ -73,7 +73,7 @@ export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
       "Student support",
       "Certificate of completion",
     ],
-    landingPath: "/ppfp",
+    landingPath: "/fintech",
   },
   PPMP: {
     code: "PPMP",
@@ -86,7 +86,7 @@ export const PROGRAM_CATALOG: Record<string, ProgramInfo> = {
       "Live online classes",
       "Pay once, no extra fees",
     ],
-    landingPath: "/ppmp",
+    landingPath: "/mastery",
   },
   PPCP: {
     code: "PPCP",
@@ -225,10 +225,10 @@ export interface UpcomingProgramItem {
 
 /** Where each program's homepage CTA points. Unknown codes go to `/{code}`. */
 const UPCOMING_PROGRAM_LINKS: Record<string, { href: string; cta: string }> = {
-  PPAP: { href: "/ppap#pricing", cta: "Apply Now" },
-  PPIP: { href: "/ppip#pricing", cta: "Apply Now" },
-  PPMP: { href: "/ppmp/apply?plan=scholarship", cta: "Apply Now" },
-  PPFP: { href: "/ppfp#pricing", cta: "Apply Now" },
+  PPAP: { href: "/accelerator#pricing", cta: "Apply Now" },
+  PPIP: { href: "/apprenticeship#pricing", cta: "Apply Now" },
+  PPMP: { href: "/mastery/apply?plan=scholarship", cta: "Apply Now" },
+  PPFP: { href: "/fintech#pricing", cta: "Apply Now" },
 };
 
 function formatProgramDate(iso: string): string | null {
