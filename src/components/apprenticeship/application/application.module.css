@@ -1,0 +1,36 @@
+/* Additions to the shared scholarship form styles (ppap/application/scholarship.module.css) for the PPIP form. */
+
+.header { padding-bottom: 36px; }
+.header p { margin-top: -2px; font-size: 13px; color: #d9c8f3; }
+
+/* Required marker sits at the right edge of the label row. */
+.label { display: flex; justify-content: space-between; gap: 16px; }
+.label > span { flex-shrink: 0; }
+
+.foundation { padding: 24px; margin-bottom: 40px; border-radius: 12px; background: #ede6f8; color: #4a4553; }
+.foundationEyebrow { color: #2b2638; font-size: 11px; font-weight: 600; letter-spacing: .2px; text-transform: uppercase; }
+.foundation h2 { margin: 6px 0 10px; color: #171122; font-family: var(--heading); font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.3; }
+.foundation p:not(.foundationEyebrow) { font-size: 13px; line-height: 1.7; }
+.foundation p + p { margin-top: 10px; }
+
+.industry { margin-bottom: 56px; }
+.industry h2 { font-family: var(--heading); font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.3; }
+.cohort { margin: 6px 0 24px; color: #5c5866; font-size: 13px; }
+.industryNote { margin-top: 24px; color: #6b6676; font-size: 13px; line-height: 1.7; }
+
+.selectWrap { position: relative; }
+.selectWrap select { appearance: none; padding-right: 40px !important; }
+.selectWrap svg { position: absolute; top: 50%; right: 14px; color: #8d8899; pointer-events: none; transform: translateY(-50%); }
+
+.iconInput { position: relative; }
+.iconInput svg { position: absolute; top: 50%; left: 15px; color: #0a66c2; transform: translateY(-50%); pointer-events: none; }
+.iconInput input { padding-left: 38px !important; }
+
+@media (max-width: 767px) {
+  .foundation { padding: 18px 16px; margin-bottom: 32px; }
+  .foundation h2 { font-size: 19px; }
+  .foundation p:not(.foundationEyebrow) { font-size: 12px; }
+  .industry { margin-bottom: 40px; }
+  .industry h2 { font-size: 20px; }
+  .industryNote { font-size: 12px; }
+}

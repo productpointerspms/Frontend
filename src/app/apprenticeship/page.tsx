@@ -1,50 +1,60 @@
-import React from "react";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import HeroSection from "@/components/ppip/HeroSection";
-import OpportunitySection from "@/components/ppip/OpportunitySection";
-import NotAnotherInternship from "@/components/ppip/NotAnotherInternship";
-import OutcomesSection from "@/components/ppip/OutcomesSection";
-import ApprenticeshipTimeline from "@/components/ppip/ApprenticeshipTimeline";
-import EvidenceTable from "@/components/ppip/EvidenceTable";
-import PublicRecord from "@/components/ppip/PublicRecord";
-import FitChecklist from "@/components/ppip/FitChecklist";
-import GraduationVisibility from "@/components/ppip/GraduationVisibility";
-import AcceleratorCallout from "@/components/ppip/AcceleratorCallout";
-import Testimonials from "@/components/ppip/Testimonials";
-import PricingSection from "@/components/ppip/PricingSection";
-import ProgramDetails from "@/components/ppip/ProgramDetails";
-import FAQSection from "@/components/ppip/FAQSection";
-import FinalCTA from "@/components/ppip/FinalCTA";
-import styles from "@/components/ppip/ppip-mobile.module.css";
+import { getScholarshipListing } from "@/lib/scholarships";
+import Hero from "@/components/apprenticeship/Hero";
+import Tracks from "@/components/apprenticeship/Tracks";
+import Industries from "@/components/apprenticeship/Industries";
+import SoundFamiliar from "@/components/apprenticeship/SoundFamiliar";
+import DoingTheWork from "@/components/apprenticeship/DoingTheWork";
+import SkillsByDoing from "@/components/apprenticeship/SkillsByDoing";
+import Journey from "@/components/apprenticeship/Journey";
+import CaseStudies from "@/components/apprenticeship/CaseStudies";
+import Evidence from "@/components/apprenticeship/Evidence";
+import Mentors from "@/components/apprenticeship/Mentors";
+import Visibility from "@/components/apprenticeship/Visibility";
+import ForYou from "@/components/apprenticeship/ForYou";
+import FoundationCallout from "@/components/apprenticeship/FoundationCallout";
+import Testimonials from "@/components/apprenticeship/Testimonials";
+import ProgrammeDetails from "@/components/apprenticeship/ProgrammeDetails";
+import Scholarship from "@/components/apprenticeship/Scholarship";
+import FAQ from "@/components/apprenticeship/FAQ";
+import FinalCTA from "@/components/apprenticeship/FinalCTA";
 import StickyApplyBar from "@/components/StickyApplyBar";
+import { APPLY_HREF } from "@/components/apprenticeship/content";
+import styles from "@/components/apprenticeship/apprenticeship.module.css";
 
 export const metadata: Metadata = buildMetadata({
-  title: "ProductPointers Internship Program (PPIP)",
+  title: "ProductPointers Apprenticeship Programme",
   description:
-    "Get real-world Product Management experience. Work on real products, build a portfolio, and gain the hands-on experience employers look for.",
+    "A 12-week, 100% online apprenticeship across 8 tracks. Work on practical projects in a cross-functional product team, get mentorship and leave with evidence of what you can do.",
   path: "/apprenticeship",
 });
 
-export default function PPIPPage() {
+export default async function ApprenticeshipPage() {
+  // Live scholarship commitment fee (GET /program/PPIP/scholarships); null hides the amount.
+  const scholarship = await getScholarshipListing("PPIP");
+
   return (
-    <div className={`${styles.page} min-h-screen`}>
-      <HeroSection />
-      <OpportunitySection />
-      <NotAnotherInternship />
-      <OutcomesSection />
-      <ApprenticeshipTimeline />
-      <EvidenceTable />
-      <PublicRecord />
-      <FitChecklist />
-      <GraduationVisibility />
-      <AcceleratorCallout />
+    <div className={styles.page}>
+      <Hero />
+      <Tracks />
+      <Industries />
+      <SoundFamiliar />
+      <DoingTheWork />
+      <SkillsByDoing />
+      <Journey />
+      <CaseStudies />
+      <Evidence />
+      <Mentors />
+      <Visibility />
+      <ForYou />
+      <FoundationCallout />
       <Testimonials />
-      <ProgramDetails />
-      <PricingSection />
-      <FAQSection />
+      <ProgrammeDetails />
+      <Scholarship fee={scholarship?.payable ?? null} />
+      <FAQ />
       <FinalCTA />
-      <StickyApplyBar href="/apprenticeship/apply" label="Apply for the Apprenticeship" hideOver={["#ppip-final-cta", "footer"]} />
+      <StickyApplyBar href={APPLY_HREF} label="Apply for the Apprenticeship" hideOver={["#pricing", "#apprenticeship-final-cta", "footer"]} />
     </div>
   );
 }

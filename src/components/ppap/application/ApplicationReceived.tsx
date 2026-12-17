@@ -4,14 +4,13 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Check, Flame } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
-import { ppipAcceleratorPath, scholarshipConfig, type ScholarshipProgram } from "./scholarship";
+import { scholarshipConfig, type ScholarshipProgram } from "./scholarship";
 import styles from "./scholarship.module.css";
 import { type ScholarshipListing } from "@/lib/scholarships";
 
-export default function ApplicationReceived({ program, scholarship = null, ineligible = false }: { program: ScholarshipProgram; scholarship?: ScholarshipListing | null; ineligible?: boolean }) {
+export default function ApplicationReceived({ program, scholarship }: { program: ScholarshipProgram; scholarship: ScholarshipListing }) {
   const config = scholarshipConfig(program, scholarship);
   const heading = useRef<HTMLHeadingElement>(null);
-  const scholarshipName = program === "PPFP" && !scholarship ? "PPFP Scholarship" : config.scholarshipName;
   const waitlistUrl = process.env.NEXT_PUBLIC_SCHOLARSHIP_WAITLIST_URL || "https://chat.whatsapp.com/JKV4fAIgtgPGgo8yvZneYh?s=cl&p=a&iam=2";
 
   useEffect(() => {
@@ -19,27 +18,6 @@ export default function ApplicationReceived({ program, scholarship = null, ineli
     heading.current?.focus({ preventScroll: true });
   }, []);
 
-  if (program === "PPIP") {
-    return (
-      <div className={styles.page}>
-        <section className={styles.successCard} aria-labelledby="application-received-title">
-          <header className={styles.successHeader}>
-            <h1 id="application-received-title" ref={heading} tabIndex={-1}>Application received</h1>
-          </header>
-          <div className={styles.successBody}>
-            {ineligible ? (
-              <>
-                <p>Foundational Product Management training is required for this apprenticeship.</p>
-                <Link href={ppipAcceleratorPath} className={styles.waitlist}>Explore the Accelerator Programme</Link>
-              </>
-            ) : (
-              <p>Check your email for your private interview link. The interview takes about 15 minutes and the link expires in 7 days.</p>
-            )}
-          </div>
-        </section>
-      </div>
-    );
-  }
 
   const communityLabel = <><FaWhatsapp size={26} aria-hidden="true" />Join Scholarship Waitlist Community</>;
 
@@ -49,7 +27,7 @@ export default function ApplicationReceived({ program, scholarship = null, ineli
         <header className={styles.successHeader}>
           <span className={styles.check}><Check size={30} strokeWidth={1.5} aria-hidden="true" /></span>
           <h1 id="application-received-title" ref={heading} tabIndex={-1}>Application Received!</h1>
-          <p>Thank you for applying for the {scholarshipName}.</p>
+          <p>Thank you for applying for the {config.scholarshipName}.</p>
         </header>
         <div className={styles.successBody}>
           <p className={styles.received}>

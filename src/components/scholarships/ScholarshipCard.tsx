@@ -26,7 +26,7 @@ export default function ScholarshipCard({ scholarship, number }: { scholarship: 
           <strong className={styles.scholarshipMetric}>{scholarship.sponsorship}%</strong>
           <span className={styles.sponsorshipLabel}>TUITION SPONSORSHIP</span>
           {scholarship.tuition > 0 && <div className={styles.regularTuition}><span>Regular tuition</span><s>{naira(scholarship.tuition)}</s></div>}
-          <div className={styles.payable}><span>You pay</span><div><strong>{naira(scholarship.payable)}</strong>{scholarship.installments && <span>{scholarship.installments}</span>}</div></div>
+          <div className={styles.payable}><span>You pay</span><div><strong>{naira(scholarship.payable)}</strong></div></div>
         </div>
         <div className={styles.slotsPanel}>
           <div><strong className={styles.scholarshipMetric}>{scholarship.slots}</strong><span className={styles.slotsLabel}>Slots Available</span></div>
@@ -36,8 +36,9 @@ export default function ScholarshipCard({ scholarship, number }: { scholarship: 
       <details className={styles.scholarshipDetails}>
         <summary><span className={styles.summaryOpen}>View details</span><span className={styles.summaryClose}>Close</span><span className={styles.detailsIcon}><Plus size={14} aria-hidden="true" /></span></summary>
         <div className={styles.scholarshipDetailsBody}>
-          <h4>Before You Apply</h4>
-          <p>The {scholarship.name.replace(/scholarship/i, "Scholarship")} is intended for individuals who:</p>
+          {scholarship.requirementsTitle && <h4>{scholarship.requirementsTitle}</h4>}
+          {scholarship.description && <p>{scholarship.description}</p>}
+          {scholarship.requirementsSubtitle && <p>{scholarship.requirementsSubtitle}</p>}
           {scholarship.requirements.length > 0 && <ul>{scholarship.requirements.map(requirement => <li key={requirement}>{requirement}</li>)}</ul>}
           <div className={styles.detailsActions}>
             {scholarship.isOpen && scholarship.applyHref ? <Link href={scholarship.applyHref} className={styles.detailsApply}>Apply Now</Link> : <span className={`${styles.detailsApply} ${styles.detailsApplyDisabled}`} aria-disabled="true">Applications Closed</span>}
