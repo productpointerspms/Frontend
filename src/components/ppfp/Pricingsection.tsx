@@ -107,7 +107,7 @@ export default function PricingSection() {
           </article>)}
         </div>
         {currency.code !== "NGN" && <p className={styles.rateStatus} role="status">{loading ? "Updating currency conversion…" : isLive ? "Prices converted using live exchange rates." : error ? "Estimated conversion. The exact amount is confirmed at checkout." : "Prices shown in your selected currency."}</p>}
-        <aside className={styles.scholarship} aria-labelledby="ppfp-scholarship-title"><div><h3 id="ppfp-scholarship-title">Ready to Join, but Need Financial Support?</h3><p>You may be eligible for scholarship support towards your FinTech Product Management training. Explore the available opportunities and find out how to apply.</p></div><Link href="/ppfp/apply?plan=scholarship">Check Scholarship Eligibility</Link></aside>
+        <aside className={styles.scholarship} aria-labelledby="ppfp-scholarship-title"><div><h3 id="ppfp-scholarship-title">Ready to Join, but Need Financial Support?</h3><p>You may be eligible for scholarship support towards your FinTech Product Management training. Explore the available opportunities and find out how to apply.</p></div><Link href="/fintech/apply?plan=scholarship">Check Scholarship Eligibility</Link></aside>
       </div>
     </section>
   );

@@ -198,7 +198,7 @@ const InternshipCTA = () => {
             </div>
 
             <a
-              href="/ppip"
+              href="/apprenticeship"
               className="
                 mt-10
                 inline-flex

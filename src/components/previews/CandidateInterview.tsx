@@ -17,6 +17,7 @@ type Session = {
   deadline: string | null;
   intro?: string;
   submitted: string | null;
+  incomplete?: boolean;
   progressToken?: string;
   questions?: { id: string; group: string; prompt: string }[];
   answers: Record<string, string>;
@@ -85,8 +86,14 @@ export function CandidateInterview() {
   const [clock, setClock] = useState<KomeClock | null>(null);
   const [offsetMs, setOffsetMs] = useState(0);
   const [komeFinished, setKomeFinished] = useState(false);
+  const lastServerTime = useRef(0);
+  const drainVoice = useRef<(() => Promise<void>) | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const applyClock = useCallback((state?: KomeClock) => {
     if (!state) return;
+    const received = Date.parse(state.serverTime);
+    if (received < lastServerTime.current) return;
+    lastServerTime.current = received;
     setClock(state);
     setOffsetMs(Date.parse(state.serverTime) - Date.now());
     if (state.phase === "ended") setKomeFinished(true);
@@ -108,6 +115,7 @@ export function CandidateInterview() {
           return;
         }
         setSession(data);
+        setIncomplete(Boolean(data.incomplete));
         applyClock(data.state);
         answers.current = { ...data.answers };
         // Resume at the first question without an answer.
@@ -163,6 +171,7 @@ export function CandidateInterview() {
 
   const live = Boolean(session?.deadline && !session.submitted && !submittedAt);
   const kome = session?.version === 2;
+  const endingEarly = kome && !komeFinished && clock?.phase !== "finishing";
   const categorySeconds = clock?.categoryDeadline
     ? Math.max(0, Math.ceil((Date.parse(clock.categoryDeadline) - (now + offsetMs)) / 1000))
     : 0;
@@ -175,17 +184,20 @@ export function CandidateInterview() {
   const remaining = Math.max(0, Math.ceil((Date.parse(session?.deadline ?? "") - now) / 1000));
   const question = session?.questions?.[index];
 
-  const submit = useCallback(async () => {
+  const submit = useCallback(async (endEarly = false, fromDialog = false) => {
     if (submitting.current || !token) return;
     submitting.current = true;
     setBusy(true);
     try {
-      await request(token, "/submit", "POST");
+      await drainVoice.current?.();
+      const result = await request<{ incomplete?: boolean }>(token, "/submit", "POST", endEarly ? { endEarly: true } : undefined, AbortSignal.timeout(15000));
+      setIncomplete(Boolean(result.incomplete));
       stopCamera();
       setDialog(null);
       setSubmittedAt(new Date().toISOString());
     } catch (e) {
       submitting.current = false;
+      if (fromDialog) throw e;
       setError(e instanceof Error ? e.message : "Could not submit. Check your connection and try again.");
     } finally {
       setBusy(false);
@@ -289,10 +301,11 @@ export function CandidateInterview() {
       {done ? (
         <section className={ui.completed} aria-labelledby="interview-completed">
           {session?.disqualified ? <ShieldAlert size={48} aria-hidden /> : <CircleCheck size={48} aria-hidden />}
-          <p className={ui.eyebrow}>{session?.disqualified ? "Interview ended" : kome ? "Status: Completed" : "Interview submitted"}</p>
-          <h1 id="interview-completed">{session?.disqualified ? "Your interview has ended." : kome ? "Interview Completed!" : "Interview completed."}</h1>
+          <p className={ui.eyebrow}>{session?.disqualified || incomplete ? "Interview ended" : kome ? "Status: Completed" : "Interview submitted"}</p>
+          <h1 id="interview-completed">{session?.disqualified || incomplete ? "Your interview has ended." : kome ? "Interview Completed!" : "Interview completed."}</h1>
           {session?.disqualified
             ? <p>The interview ended after {flagLimit} proctoring warnings. Your responses so far have been submitted for review.</p>
+            : incomplete ? <p>You ended your interview early. Our team will review the responses recorded so far.</p>
             : kome
               ? <>
                   <p>You have successfully completed your ProductPointers apprenticeship interview.</p>
@@ -367,10 +380,7 @@ export function CandidateInterview() {
               <button
                 type="button"
                 className={ui.danger}
-                // Kome v2: available once Kome finishes, or if the voice connection is lost (then with a
-                // confirmation), so a candidate who can't reconnect isn't stuck until the deadline.
-                disabled={busy || (kome && !komeFinished && voice.state !== "failed")}
-                title={kome && !komeFinished && voice.state !== "failed" ? "Available when Kome finishes the interview" : undefined}
+                disabled={busy}
                 onClick={() => (kome && komeFinished ? void submit() : setDialog("end"))}
               >
                 End interview
@@ -386,14 +396,15 @@ export function CandidateInterview() {
             {live && kome && <KomeVoice
               key={voiceRun}
               active={live}
-              deadline={clock?.phase === "category" ? clock.categoryDeadline : null}
+              clock={clock}
+              drain={drainVoice}
               offsetMs={offsetMs}
               handlers={{
                 microphone,
                 speaker,
                 connect: (sdp, signal) => request(token, "/voice", "POST", { id: "kome", sdp }, signal),
-                tool: (name, args) => request(token, "/tool", "POST", { name, arguments: args }),
-                transcript: (entries) => request(token, "/transcript", "POST", { entries }),
+                tool: (name, args) => request(token, "/tool", "POST", { name, arguments: args }, AbortSignal.timeout(15000)),
+                transcript: (entries) => request(token, "/transcript", "POST", { entries }, AbortSignal.timeout(15000)),
                 clock: applyClock,
                 speech: (text, isDone) => setKomeSays({ text, done: isDone }),
                 state: (state, message) => setVoice({ state, message }),
@@ -476,7 +487,8 @@ export function CandidateInterview() {
         </section>
       )}
       {dialog === "end" && (
-        <ProgramDialog title="End your interview?" close={() => setDialog(null)} save="End interview" danger submit={submit}>
+        <ProgramDialog title="End your interview?" close={() => setDialog(null)} save="End interview" danger submit={() => submit(endingEarly, true)}>
+          {endingEarly && <p>If you end before completing all areas, your interview will be marked incomplete for staff review.</p>}
           <p>Ending your interview will submit the responses recorded so far. You won&apos;t be able to return to this session after submission.</p>
         </ProgramDialog>
       )}

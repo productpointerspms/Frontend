@@ -19,7 +19,7 @@ export default function CommunityLowerHero({
   title = <>Ready to Build Your Product <br className="hidden sm:block" />Management Career?</>,
   description = "Whether you're starting your journey, switching careers, or looking to sharpen your product skills, there's a path for you at ProductPointers.",
   primaryAction = { label: "Explore Programs", href: "/community#path-to-community" },
-  secondaryAction = { label: "Apply for a Scholarship", href: "/ppap/apply?plan=scholarship" },
+  secondaryAction = { label: "Apply for a Scholarship", href: "/accelerator/apply?plan=scholarship" },
   imageSrc = "/images/ppip/but.png",
   imageAlt = "ProductPointers community member",
 }: CommunityLowerHeroProps) {

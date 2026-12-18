@@ -1,0 +1,95 @@
+/* /apprenticeship/track. Desktop values follow the 1440px design: card spans 168px–1272px. */
+
+.page {
+  --purple: #5818d0;
+  --ink: #10091a;
+  --body: #4f4a5c;
+  --lilac: #f1ecfb;
+  --line: #cfc8dc;
+  --heading: var(--font-bricolage), Arial, sans-serif;
+  min-height: 100dvh;
+  padding: 64px 24px;
+  background: #f2eefa;
+  color: var(--ink);
+  font-family: var(--font-montserrat), Arial, sans-serif;
+}
+
+/* Focused step, like the application form: no site header or footer. */
+:global(body):has(.page) > :global(div) > :global(nav),
+:global(body):has(.page) > :global(div) > :global(footer) { display: none; }
+
+.card { max-width: 1104px; margin: 0 auto; overflow: hidden; border-radius: 20px; background: #fff; }
+
+.header { padding: 56px 48px 52px; background: linear-gradient(180deg, #5a18d2 0%, #4a14b0 60%, #34107a 100%); color: #fff; }
+.eyebrow { margin-bottom: 12px; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; }
+.header h1 { font-family: var(--heading); font-size: 50px; font-weight: 700; line-height: 1.1; letter-spacing: -1px; }
+.sub { margin-top: 12px; color: #e5dbf7; font-size: 14px; line-height: 1.5; }
+
+.body { padding: 32px 48px 38px; }
+.fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.stepTitle { float: left; width: 100%; margin-bottom: 6px; font-family: var(--heading); font-size: 25px; font-weight: 700; letter-spacing: -.3px; line-height: 1.3; }
+
+.selected { clear: both; display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; padding: 11px 16px; border-radius: 6px; background: var(--lilac); }
+.selected span { color: var(--purple); font-size: 10px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+.selected strong { font-size: 14px; font-weight: 600; }
+
+.trackGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.track { position: relative; display: grid; grid-template-columns: 104px minmax(0, 1fr) 20px; gap: 12px; align-items: start; padding: 11px 12px 12px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.track:hover { border-color: #a888e6; }
+.trackActive { border-color: var(--purple); background: #faf7ff; box-shadow: 0 0 0 1px var(--purple); }
+.trackImage { position: relative; height: 94px; overflow: hidden; border-radius: 4px; background: var(--lilac); }
+.trackImage img { object-fit: cover; }
+.trackText { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 1px; }
+.trackTitle { font-family: var(--heading); font-size: 16px; font-weight: 700; line-height: 1.3; }
+.trackDescription { color: var(--body); font-size: 12px; line-height: 1.5; }
+.radio { appearance: none; width: 18px; height: 18px; margin: 2px 0 0; border: 1.5px solid #8b6ae0; border-radius: 50%; background: #fff; cursor: pointer; }
+.radio:checked { border-color: var(--purple); background: radial-gradient(circle, var(--purple) 0 4.5px, #fff 5px); }
+.track:has(.radio:focus-visible) { outline: 2px solid #7735ff; outline-offset: 2px; }
+
+.rule { margin: 30px 0 34px; border: 0; border-top: 1px solid #c9c4d1; }
+
+.stepLabel { margin-bottom: 8px; color: var(--purple); font-size: 10px; font-weight: 600; }
+.h2 { font-family: var(--heading); font-size: 27px; font-weight: 700; letter-spacing: -.3px; line-height: 1.25; }
+.lead { margin-top: 8px; color: var(--ink); font-size: 14px; line-height: 1.5; }
+.cohort { margin-top: 18px; color: #5c5866; font-size: 14px; }
+
+.selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.label { display: block; margin-bottom: 8px; color: #4f4a5c; font-size: 14px; font-weight: 500; text-transform: uppercase; }
+.label span { color: #fb2727; }
+.selectWrap { position: relative; }
+.selectWrap select { width: 100%; min-height: 45px; padding: 11px 44px 11px 15px; border: 1px solid #c9c4d1; border-radius: 6px; appearance: none; background: #fff; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.selectWrap svg { position: absolute; top: 50%; right: 18px; color: #8d8899; pointer-events: none; transform: translateY(-50%); }
+
+.note { margin-top: 16px; padding: 12px 14px; border-radius: 6px; background: var(--lilac); color: #3a3445; font-size: 12px; line-height: 1.6; }
+
+.error { margin-top: 24px; padding: 14px 16px; border: 1px solid #ffccc7; border-radius: 8px; background: #fff2f0; color: #b42318; font-size: 14px; }
+
+.submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; margin-top: 70px; padding: 12px 32px; border: 0; border-radius: 4px; background: var(--purple); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.submit:hover { background: #4711af; }
+
+.page a:focus-visible, .page button:focus-visible, .page select:focus-visible { outline: 2px solid #7735ff; outline-offset: 3px; }
+
+@media (max-width: 1023px) {
+  .trackGrid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 767px) {
+  .page { padding: 24px 14px; }
+  .card { border-radius: 16px; }
+  .header { padding: 32px 22px 34px; }
+  .eyebrow { font-size: 10px; }
+  .header h1 { font-size: 32px; }
+  .sub { margin-top: 12px; font-size: 13px; }
+  .body { padding: 26px 18px 30px; }
+  .stepTitle { font-size: 21px; }
+  .track { grid-template-columns: 84px minmax(0, 1fr) 18px; gap: 10px; padding: 10px; }
+  .trackImage { height: 84px; }
+  .trackTitle { font-size: 15px; }
+  .rule { margin: 26px 0 30px; }
+  .h2 { font-size: 23px; }
+  .lead, .cohort { font-size: 13px; }
+  .selects { grid-template-columns: 1fr; gap: 20px; }
+  .label { font-size: 12px; }
+  .selectWrap select { min-height: 48px; }
+  .submit { width: 100%; margin-top: 36px; }
+}

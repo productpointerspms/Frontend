@@ -58,7 +58,7 @@ function InfoCard({ icon: Icon, title, desc }: { icon: LucideIcon; title: string
 export interface ApplicationPaymentStepProps {
   /** Full display name, e.g. "ProductPointers Accelerator Program". */
   programName: string;
-  /** Landing page path, e.g. "/ppap". */
+  /** Landing page path, e.g. "/accelerator". */
   programPath: string;
   /** Program code the shared checkout expects, e.g. "PPAP". */
   programCode: string;

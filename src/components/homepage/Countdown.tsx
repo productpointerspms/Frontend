@@ -28,7 +28,7 @@ const programs: UpcomingProgram[] = [
       "A 12-week guided journey designed to take you from beginner to confident Product Manager step by step. Each phase builds on the previous one, so you're never lost or overwhelmed.",
     location: "Virtual",
     availability: "Limited spots Available",
-    href: "/ppap",
+    href: "/accelerator",
   },
   {
     code: "PPIP",
@@ -38,7 +38,7 @@ const programs: UpcomingProgram[] = [
       "A 12-week execution-focused internship where you move from learning about Product Management to building, launching, and documenting a real MVP you can showcase with confidence.",
     location: "Virtual",
     availability: "Limited spots Available",
-    href: "/ppip",
+    href: "/apprenticeship",
   },
 ];
 
